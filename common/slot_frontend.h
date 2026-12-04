@@ -6,14 +6,28 @@
 #include "slot_fast_cache.h"
 #include "slot_timing.h"
 #include "slot_transition.h"
+#ifdef SLOT_EVERDRIVE_PRO
+#include "return.h"
+#else
 #include "slot_return_io.h"
+#endif
 #include "slot_clock.h"
 #define SLOT_DIR "/SYSTEM/SLOT"
+#ifdef SLOT_EVERDRIVE_PRO
+#define SLOT_CONFIG "/SLOTADV/SETTINGS.TXT"
+#define SLOT_CONFIG_TMP "/SLOTADV/SETTINGS.TMP"
+#define SLOT_CONFIG_BAK "/SLOTADV/SETTINGS.BAK"
+#else
 #define SLOT_CONFIG SLOT_DIR "/SETTINGS.TXT"
 #define SLOT_CONFIG_TMP SLOT_DIR "/SETTINGS.TMP"
 #define SLOT_CONFIG_BAK SLOT_DIR "/SETTINGS.BAK"
+#endif
 /* Page-zero PSRAM: 5 x 24 KiB images, ending before DS Style's 64 KiB file table. */
+#ifdef SLOT_EVERDRIVE_PRO
+#define SLOT_CACHE_BASE 0x08770000
+#else
 #define SLOT_CACHE_BASE 0x08FD0000
+#endif
 #define SLOT_CACHE_STRIDE 0x6000
 #define SLOT_STAGE (pReadCache+240*160*2)
 #define SLOT_CACHE_PIXELS 12288
@@ -116,6 +130,10 @@ static const uint16_t *Slot_CachedPixels(SlotCache *cache)
 }
 static void Slot_LoadFallback(uint16_t *pixels,const char *name)
 {
+#ifdef SLOT_EVERDRIVE_PRO
+    uint16_t *output=pixels;
+    Slot_InvalidateFast();pixels=(uint16_t*)SLOT_STAGE;
+#endif
     unsigned w=slot_widths[slot_platform],h=slot_heights[slot_platform],row,col,n;
     unsigned panel_x=slot_platform==0?16:15,panel_y=slot_platform==0?17:slot_platform==1?32:37;
     unsigned panel_w=slot_platform==0?88:74,panel_h=slot_platform==0?45:66;
@@ -131,6 +149,9 @@ static void Slot_LoadFallback(uint16_t *pixels,const char *name)
                 if(slot_font[c][row]&(128>>col))pixels[(y+row)*w+x+i*6+col]=SLOT_RGB(40,40,47);
         }
     }
+#ifdef SLOT_EVERDRIVE_PRO
+    dmaCopy(pixels,output,w*h*2);
+#endif
 }
 static void Slot_FillCacheAround(int centre)
 {
@@ -419,7 +440,11 @@ static void Slot_Play(void)
     SetMode(MODE_3|BG2_ENABLE); Slot_Scan();
 }
 static unsigned Slot_RefreshClock(void);
+#ifdef SLOT_EVERDRIVE_PRO
+#include "settings.h"
+#else
 #include "slot_cartridge_settings.h"
+#endif
 static void Slot_CartBack(void)
 {
     unsigned dirty=1;
@@ -488,6 +513,9 @@ static void Slot_HotkeysMenu(void)
 }
 static void Slot_SettingsMenu(void)
 {
+#ifdef SLOT_EVERDRIVE_PRO
+    SlotEd_SettingsMenu();
+#else
     static const char *const labels[]={"Appearance","Skeuomorphic","Animation","Wrap carousel","UI sounds","Boot mode","Hold to return","Save states","Sleep patch","Remember shelf","Show clock","Set date and time","Cartridge settings","In-game hotkeys","Help","About"};
     enum { total=sizeof(labels)/sizeof(*labels) };
     const char *values[total];unsigned selected=0,dirty=1;
@@ -529,6 +557,7 @@ static void Slot_SettingsMenu(void)
             }
         }
     }
+#endif
 }
 static unsigned Slot_RefreshClock(void)
 {
@@ -565,7 +594,7 @@ static void Slot_Run(void)
 {
     unsigned redraw=1,nav_index,steps,ejected=0;int pose=0,last_pose=0,last_base=0;
     slot_frame=(uint16_t*)pReadCache;slot_platform=0;
-#ifdef __arm__
+#if defined(__arm__) && !defined(SLOT_EVERDRIVE_PRO)
     /* Offline-test diagnostic only, after the backend has recovered saves.
        A loader that clears EWRAM must fail closed rather than eject on boot. */
     if(slot_return_request_seen) {
@@ -613,7 +642,15 @@ static void Slot_Run(void)
         } else if(down&KEY_START) {
             Slot_CancelArt();Slot_ClearNav();Slot_SettingsMenu();modal=1;
         } else if((down&KEY_B) && slot_platform==0) {
+#ifdef SLOT_EVERDRIVE_PRO
+            SlotEd_NativeMenu();
+#else
             Slot_CancelArt();Slot_ClearNav();Slot_CartBack();Slot_SaveConfig();modal=1;
+#endif
+#ifdef SLOT_EVERDRIVE_PRO
+        } else if(down&KEY_SELECT) {
+            SlotEd_NativeMenu();
+#endif
         } else if(down&KEY_A) {Slot_Play();modal=1;}
         if(modal){Slot_ResumeNav(slot_count,slot_index[slot_platform],slot_wrap,slot_animations);nav_index=slot_index[slot_platform];pose=0;redraw=1;}
         base=(int)nav_index+(pose>>8);fraction=pose-(pose>>8)*256;

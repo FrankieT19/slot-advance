@@ -1,0 +1,122 @@
+"""Build the local EverDrive GBA Pro payload and version-pinned menu bridge."""
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import zipfile
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--devkitpro',type=Path,default=Path('C:/devkitPro'))
+    parser.add_argument('--output-dir',type=Path,default=ROOT/'dist/everdrive-pro')
+    parser.add_argument('--converter',type=Path,help='Existing label converter EXE to bundle')
+    args=parser.parse_args()
+    sdk=args.devkitpro.resolve()
+    work=ROOT/'work/everdrive-pro'
+    work.mkdir(parents=True,exist_ok=True)
+    platform=ROOT/'platform/everdrive-pro'
+    binary=sdk/'devkitARM/bin'
+    gcc=binary/'arm-none-eabi-gcc.exe'
+    def run(command,log):
+        result=subprocess.run([str(x) for x in command],capture_output=True,text=True)
+        (work/log).write_text(result.stdout+result.stderr)
+        if result.returncode:
+            raise RuntimeError(result.stdout+result.stderr)
+        return result.stdout
+    flags=['-Os','-g','-mcpu=arm7tdmi','-mthumb','-mthumb-interwork',
+           '-ffunction-sections','-fdata-sections','-Wall','-Wextra','-Wno-pointer-sign',
+           '-Wno-unused-function','-Wno-unused-variable','-Wno-sign-compare',
+           '-I'+str(platform),'-I'+str(platform/'vendor'),'-I'+str(ROOT/'common'),
+           '-I'+str(sdk/'libgba/include')]
+    objects=[]
+    for source in [platform/'main.c',platform/'native_reset.s',platform/'vendor/everdrive.c',ROOT/'common/slot_blit.s']:
+        target=work/(source.stem+'.o')
+        run([gcc,*flags,'-c',source,'-o',target],source.stem+'.log')
+        objects.append(target)
+    script=(sdk/'devkitARM/arm-none-eabi/lib/gba_cart.ld').read_text()
+    script=script.replace('ORIGIN = 0x08000000, LENGTH = 32M','ORIGIN = 0x08400000, LENGTH = 2M')
+    linker=work/'payload.ld'
+    linker.write_text(script)
+    specs=work/'payload.specs'
+    specs.write_text('''%include <sync-none.specs>
+*link:
++ --gc-sections --no-warn-rwx-segments
+
+*startfile:
+gba_crt0%O%s crti%O%s crtbegin%O%s
+
+''')
+    elf=work/'slot-pro.elf'
+    run([gcc,*flags,'-specs='+str(specs),'-Wl,-T,'+str(linker),
+         '-Wl,--gc-sections','-Wl,-Map,'+str(work/'payload.map'),*objects,
+         '-L'+str(sdk/'libgba/lib'),'-lgba','-o',elf],'payload-link.log')
+    rom=work/'slot-pro.gba'
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',elf,rom],'payload-copy.log')
+    run([sdk/'tools/bin/gbafix.exe',rom,'-tSLOT ADV PRO','-cSLTP'],'payload-fix.log')
+    # This payload is entered at 08400000, so the Omega black-entry patch is
+    # inapplicable. Its menu bridge controls the screen before the jump.
+    if rom.stat().st_size>0x200000:raise RuntimeError('Payload exceeds its reserved 2 MiB bank region')
+    sections=run([binary/'arm-none-eabi-size.exe','-A',elf],'sections.txt')
+    run([binary/'arm-none-eabi-nm.exe','-n',elf],'payload-symbols.txt')
+    for name,size,address in re.findall(r'^(\.\S+)\s+(\d+)\s+(\d+)',sections,re.M):
+        size,address=int(size),int(address)
+        if 0x02000000<=address<0x02040000 and address+size>0x0203f000:
+            raise RuntimeError('Payload EWRAM exceeds reserved budget')
+        if 0x03000000<=address<0x03008000 and address+size>0x03007000:
+            raise RuntimeError('Payload IWRAM exceeds reserved stack budget')
+    bridge=[]
+    for source in [platform/'hook.c',platform/'vendor/everdrive.c']:
+        target=work/('bridge-'+source.stem+'.o')
+        run([gcc,*flags,'-c',source,'-o',target],'bridge-'+source.stem+'.log')
+        bridge.append(target)
+    hook_script=work/'hook.ld'
+    hook_script.write_text('''ENTRY(SlotEd_MenuHook)
+SECTIONS {
+ . = 0x08014000;
+ .text : { *(.text*) *(.rodata*) }
+ .data : { *(.data*) }
+ .bss 0x03007008 (NOLOAD) : { *(.bss*) *(COMMON) }
+ /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.eh_frame*) }
+}
+''')
+    hook_elf=work/'hook.elf'
+    run([gcc,*flags,'-nostartfiles','-specs=sync-none.specs','-Wl,-T,'+str(hook_script),
+         '-Wl,--gc-sections',*bridge,'-lc','-lgcc','-o',hook_elf],'hook-link.log')
+    hook=work/'hook.bin'
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',hook_elf,hook],'hook-copy.log')
+    symbols=run([binary/'arm-none-eabi-nm.exe','-n',hook_elf],'hook-symbols.txt')
+    addresses={line.split()[-1]:int(line.split()[0],16) for line in symbols.splitlines() if len(line.split())==3}
+    if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
+    output=args.output_dir.resolve()
+    output.mkdir(parents=True,exist_ok=True)
+    card=output/'SD_CARD/SLOTADV'
+    card.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(rom,card/rom.name)
+    (output/'SD_CARD/USERNAME.TXT').write_bytes(b'')
+    for name in ['GBA','GB','GBC']:(output/'SD_CARD/Games'/name).mkdir(parents=True,exist_ok=True)
+    (output/'SD_CARD/SYSTEM/SLOT').mkdir(parents=True,exist_ok=True)
+    if args.converter:shutil.copy2(args.converter,output/'Label Converter.exe')
+    for source in [platform/'Install.ps1',platform/'Install.bat',platform/'README.txt']:
+        shutil.copy2(source,output/source.name)
+    shutil.copy2(hook,output/hook.name)
+    profile=json.loads((platform/'firmware-profile.json').read_text())
+    profile.update({'hook_address':addresses['SlotEd_MenuHook'],
+                    'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
+                    'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
+    (output/'firmware-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
+    report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
+            'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
+    (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
+    archive=output.parent/'slot-advance-everdrive-pro-local-test.zip'
+    with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
+        for path in output.rglob('*'):
+            package.write(path,path.relative_to(output))
+    print(json.dumps(report,indent=2))
+    print(archive)
+
+if __name__=='__main__':main()

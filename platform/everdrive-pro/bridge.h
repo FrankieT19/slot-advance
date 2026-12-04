@@ -1,0 +1,37 @@
+#ifndef SLOT_ED_BRIDGE_H
+#define SLOT_ED_BRIDGE_H
+#include <stdint.h>
+
+#define SLOT_ED_PAYLOAD_ADDRESS 0x08400000u
+#define SLOT_ED_PAYLOAD_FCI 0x04400000u
+#define SLOT_ED_PAYLOAD_PATH "SLOTADV/slot-pro.gba"
+#define SLOT_ED_MAILBOX_ADDRESS 0x08060000u
+#define SLOT_ED_MAILBOX_FCI 0x04060000u
+#define SLOT_ED_MAGIC 0x50544c53u
+enum { SLOT_ED_IDLE, SLOT_ED_LAUNCH, SLOT_ED_BROWSER };
+
+typedef struct {
+    uint32_t magic,action,platform,boot_mode;
+    char path[256];
+    uint32_t checksum;
+} SlotEdMailbox;
+
+static inline uint32_t SlotEd_Checksum(const SlotEdMailbox *mailbox)
+{
+    const unsigned char *bytes=(const unsigned char*)mailbox;
+    uint32_t hash=2166136261u;
+    unsigned i;
+    for(i=0;i<sizeof(*mailbox)-4;i++)hash=(hash^bytes[i])*16777619u;
+    return hash;
+}
+
+static inline unsigned SlotEd_Valid(const SlotEdMailbox *mailbox)
+{
+    unsigned i;
+    if(mailbox->magic!=SLOT_ED_MAGIC || mailbox->action>SLOT_ED_BROWSER ||
+       mailbox->platform>2 || !mailbox->path[0] || mailbox->path[255] ||
+       mailbox->checksum!=SlotEd_Checksum(mailbox))return 0;
+    for(i=0;mailbox->path[i];i++)if((unsigned char)mailbox->path[i]<32)return 0;
+    return 1;
+}
+#endif

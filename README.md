@@ -4,6 +4,8 @@ slot. advance is a port of [slot.](https://github.com/slot-cfw/slot) for the GBA
 
 Cartridge carousels for GBA, GB and GBC, with label artwork, cartridge colours, and Wood, Dark and Light themes.
 
+This local checkout also contains an experimental [EverDrive GBA Pro port](docs/EVERDRIVE_PRO.md). Its installer and test build are separate from the Omega releases below.
+
 ## Install
 
 Download **v1.2.4** for your cartridge.
