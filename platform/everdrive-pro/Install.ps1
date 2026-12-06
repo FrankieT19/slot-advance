@@ -3,6 +3,10 @@ param(
     [ValidateSet('Install','Restore','Verify')][string]$Action
 )
 $ErrorActionPreference='Stop'
+trap {
+    Write-Host ('Installer stopped: '+$_.Exception.Message) -ForegroundColor Red
+    exit 1
+}
 if (!$CardRoot) {
     $cardLetter=(Read-Host 'SD card drive letter (for example E)').Trim().TrimEnd(':','\')
     if ($cardLetter -notmatch '^[A-Za-z]$') { throw 'Enter one drive letter.' }
@@ -13,12 +17,16 @@ if (!$Action) {
     $choice=Read-Host 'I to install, R to restore, V to verify'
     $Action=switch ($choice.ToUpperInvariant()) {'I' {'Install'} 'R' {'Restore'} 'V' {'Verify'} default {throw 'Choose I, R or V.'}}
 }
+if (!(Test-Path -LiteralPath (Join-Path $CardRoot 'edgba') -PathType Container)) {
+    throw "No EverDrive GBA Pro system folder was found at '$CardRoot\edgba'. Check the selected SD-card drive. Nothing was installed."
+}
 $profile=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'firmware-profile.json') -Raw | ConvertFrom-Json
 $menu=Join-Path $CardRoot 'edgba\syscore\menu.dat'
 $backup=Join-Path $CardRoot 'SLOTADV\original-menu.dat'
 $payload=Join-Path $PSScriptRoot 'SD_CARD\SLOTADV\slot-pro.gba'
 $hook=Join-Path $PSScriptRoot 'hook.bin'
 function FileHash([string]$path) {
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
     $stream=[IO.File]::OpenRead($path)
     $algorithm=[Security.Cryptography.SHA256]::Create()
     try { ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
@@ -36,12 +44,20 @@ if ($Action -eq 'Restore') {
     if (!(Test-Path -LiteralPath $backup) -or (FileHash $backup) -ne $profile.menu_sha256) {
         throw 'A verified original menu backup was not found.'
     }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $menu) -Force | Out-Null
     $temporary=$menu+'.slot-temp'
     Copy-Item -LiteralPath $backup -Destination $temporary
     if ((FileHash $temporary) -ne $profile.menu_sha256) { throw 'Restore verification failed.' }
     Move-Item -LiteralPath $temporary -Destination $menu -Force
     Write-Host 'Original EverDrive menu restored.'
     exit
+}
+if (!(Test-Path -LiteralPath $menu -PathType Leaf)) {
+    $otherMenu=Join-Path $CardRoot 'edgba\menu.dat'
+    if (Test-Path -LiteralPath $otherMenu -PathType Leaf) {
+        throw "Found '$otherMenu', but this test build requires the Pro v26.1026 layout at '$menu'. Nothing was installed."
+    }
+    throw "The Pro menu file '$menu' is missing. This test build requires the v26.1026 system-file layout. Nothing was installed."
 }
 if ((FileHash $hook) -ne $profile.hook_sha256 -or (FileHash $payload) -ne $profile.payload_sha256) {
     throw 'Local test package verification failed. Extract the ZIP again.'

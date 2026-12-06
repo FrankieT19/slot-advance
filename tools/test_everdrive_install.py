@@ -34,6 +34,7 @@ def main():
                 '-File',str(package/'Install.ps1'),'-CardRoot',str(card),'-Action',action],
                 capture_output=True,text=True)
             assert (result.returncode==0)==success,result.stdout+result.stderr
+            return result.stdout+result.stderr
         run('Install')
         patched=menu.read_bytes()
         assert (card/'SLOTADV/original-menu.dat').read_bytes()==stock
@@ -57,9 +58,25 @@ def main():
         run('Install',False)
         assert menu.read_bytes()==bad
         assert sentinel.read_bytes()==b'preserve game saves'
+        # A card that already has an edgba folder but lacks syscore/menu.dat
+        # must stop cleanly before any install writes, as in the user's report.
+        menu.unlink()
+        existing={p.relative_to(card):p.read_bytes() for p in card.rglob('*') if p.is_file()}
+        output=run('Install',False)
+        assert 'menu file' in output and 'missing' in output and 'Nothing was installed' in output
+        assert 'OpenRead' not in output and 'ParentContainsErrorRecordException' not in output
+        assert existing=={p.relative_to(card):p.read_bytes() for p in card.rglob('*') if p.is_file()}
+        other_menu=card/'edgba/menu.dat';other_menu.write_bytes(stock)
+        output=run('Install',False)
+        assert 'v26.1026 layout' in output and other_menu.read_bytes()==stock
+        other_menu.unlink()
+        run('Restore')
+        assert menu.read_bytes()==stock
     report={'status':'pass','install':True,'restore':True,'repeat_install':True,
             'unsupported_menu_rejected':True,'backup_matches_original':True,
-            'saves_and_username_preserved':True,'relocated_browser_veneer_verified':True}
+            'saves_and_username_preserved':True,'relocated_browser_veneer_verified':True,
+            'missing_menu_clean_error_no_writes':True,'alternate_layout_detected':True,
+            'restore_missing_menu':True}
     (ROOT/'work/everdrive-pro/install-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 
