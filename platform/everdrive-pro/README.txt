@@ -1,4 +1,10 @@
-slot. advance - EverDrive GBA Pro firmware test
+slot. advance - EverDrive GBA Pro boot diagnostic test
+
+Replace BOTH the EFU and SLOTADV/FRONTEND.BIN with this build's files.
+This test moves the transfer driver into internal RAM and shows numbered boot
+stages. If startup stops, report the last line and hexadecimal code displayed.
+If it still shows only the original wallpaper, report that instead.
+At a displayed boot error, B restarts into the original EverDrive menu.
 
 This installs slot. advance as the default power-on menu.
 For EverDrive GBA Pro only; based on official firmware v26.1026.

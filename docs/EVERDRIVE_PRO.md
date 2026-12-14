@@ -23,6 +23,28 @@ frontend or Mode-A setup. The standalone bootstrap experiment is not shipped.
 
 ## Boot, games and native in-game menu
 
+### Hardware boot investigation
+
+The first installed build stalls at the native theme wallpaper on hardware,
+including after a power cycle. The exact stopping point has not yet been
+observed. The next local boot-test build moves the hook and its MCU driver
+into IWRAM before transfers, instead of executing them from cartridge PSRAM
+while asking the MCU to modify that memory. The frontend driver also runs
+from IWRAM, and its FCI writes mask/restore IRQs. This removes an untested
+hardware assumption; it is a candidate fix, not a confirmed diagnosis.
+
+The ROM loader at 0x08014000 copies the hook image from 0x08014100 to
+0x03004000, beyond native static data ending at 0x030038c8 and below the
+reserved stack boundary 0x03007000. The loader preserves the native return
+address, r0 boot mode and callee-saved registers. Link-time checks enforce the
+region limits and reject mutable hook static storage.
+
+Temporary numbered screens mark hook entry, mailbox write, file open/size,
+payload transfer/close/window verification, frontend entry, MCU initialisation
+and library loading. Missing/corrupt-size files and invalid payload mappings
+show a code instead of silently falling back. B reboots through the native CRT
+into the original menu. No diagnostic files are written to the SD card.
+
 Only the menu.dat entry inside official firmware is patched. Its normal browser
 boundary enters slot. Native startup/save recovery, game preparation, saves,
 patches, emulator dispatch and SST dispatch stay native. The frontend component
@@ -56,8 +78,9 @@ changes only menu.dat and dependent length/CRC fields. Every non-menu entry,
 including MCU, FPGA, ROM database and themes, is checked byte for byte.
 The original EFU is included separately under RESTORE.
 
-The tools construct/verify files locally and never flash hardware. Actual
-firmware installation uses the normal EverDrive updater and remains untested.
+The tools construct/verify files locally and never flash hardware. The first
+package was accepted by the normal EverDrive updater, but stalled at startup.
+This boot-test package still needs a physical installation and boot test.
 
 ## Pinned ABI and memory
 
@@ -71,7 +94,8 @@ These are private v26.1026 addresses, not a supported public ABI.
 | Native prepare | Thumb 0x02003071, arguments (path, 1) |
 | Native start | Thumb 0x02003275, argument **0** |
 | Native mode/IGM dispatcher | Thumb 0x0200a345 |
-| Appended hook | ROM 0x08014000 onwards |
+| ROM hook loader | ROM 0x08014000 |
+| Hook image storage / execution | ROM 0x08014100 / IWRAM 0x03004000 |
 | Checksummed mailbox | RAM1 offset 0x60000 |
 | Frontend | RAM1 offset 0x400000, maximum 2 MiB |
 | Artwork cache | RAM1 0x770000 to 0x78e000 |
@@ -79,7 +103,7 @@ These are private v26.1026 addresses, not a supported public ABI.
 | Native save cache, untouched | RAM1 0x7e0000 to 0x800000 |
 
 The original CRT entry is unchanged. The native CRT relocates into EWRAM;
-the veneer jumps back to appended ROM code before the native BSS can erase it.
+the veneer enters the ROM loader, which relocates the hook into IWRAM before IO.
 Native operations restart the native CRT first. The patched menu remains
 within its 256 KiB reservation. Frontend limits remain 512 games per shelf and
 filenames shorter than 100 bytes including extension.

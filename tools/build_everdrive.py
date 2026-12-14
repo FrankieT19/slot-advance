@@ -36,7 +36,7 @@ def main():
            '-I'+str(sdk/'libgba/include')]
     objects=[]
     for source in [platform/'main.c',platform/'native_reset.s',platform/'vendor/everdrive.c',ROOT/'common/slot_blit.s']:
-        target=work/(source.stem+'.o')
+        target=work/(source.stem+('.iwram.o' if source.name=='everdrive.c' else '.o'))
         run([gcc,*flags,'-c',source,'-o',target],source.stem+'.log')
         objects.append(target)
     script=(sdk/'devkitARM/arm-none-eabi/lib/gba_cart.ld').read_text()
@@ -71,15 +71,15 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
         if 0x03000000<=address<0x03008000 and address+size>0x03007000:
             raise RuntimeError('Payload IWRAM exceeds reserved stack budget')
     bridge=[]
-    for source in [platform/'hook.c',platform/'vendor/everdrive.c']:
+    for source in [platform/'hook.c',platform/'vendor/everdrive.c',platform/'native_reset.s']:
         target=work/('bridge-'+source.stem+'.o')
         run([gcc,*flags,'-c',source,'-o',target],'bridge-'+source.stem+'.log')
         bridge.append(target)
     hook_script=work/'hook.ld'
     hook_script.write_text('''ENTRY(SlotEd_MenuHook)
 SECTIONS {
- . = 0x08014000;
- .text : { *(.text*) *(.rodata*) }
+ . = 0x03004000;
+ .text : { *(.text*) *(.iwram*) *(.rodata*) }
  .data : { *(.data*) }
  .bss 0x03007008 (NOLOAD) : { *(.bss*) *(COMMON) }
  /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.eh_frame*) }
@@ -88,13 +88,31 @@ SECTIONS {
     hook_elf=work/'hook.elf'
     run([gcc,*flags,'-nostartfiles','-specs=sync-none.specs','-Wl,-T,'+str(hook_script),
          '-Wl,--gc-sections',*bridge,'-lc','-lgcc','-o',hook_elf],'hook-link.log')
-    hook=work/'hook.bin'
-    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',hook_elf,hook],'hook-copy.log')
+    hook_image=work/'hook-image.bin'
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',hook_elf,hook_image],'hook-copy.log')
     symbols=run([binary/'arm-none-eabi-nm.exe','-n',hook_elf],'hook-symbols.txt')
     addresses={line.split()[-1]:int(line.split()[0],16) for line in symbols.splitlines() if len(line.split())==3}
+    hook_sections=run([binary/'arm-none-eabi-size.exe','-A',hook_elf],'hook-sections.txt')
+    for name,size in re.findall(r'^(\.(?:data|bss))\s+(\d+)',hook_sections,re.M):
+        if int(size):raise RuntimeError('Relocated hook needs unsupported mutable static storage: '+name)
+    image=hook_image.read_bytes();image+=b'\0'*(-len(image)%4)
+    if len(image)>0x3000:raise RuntimeError('Hook exceeds IWRAM 4000..7000 window')
+    loader_obj=work/'hook-loader.o';loader_elf=work/'hook-loader.elf';loader_bin=work/'hook-loader.bin'
+    definitions={'SLOT_ED_HOOK_IMAGE_ROM':0x08014100,'SLOT_ED_HOOK_IMAGE_RAM':0x03004000,
+                 'SLOT_ED_HOOK_IMAGE_END':0x03004000+len(image),'SLOT_ED_HOOK_ENTRY':addresses['SlotEd_MenuHook']|1}
+    run([gcc,*flags,*['-Wa,--defsym,'+key+'='+hex(value) for key,value in definitions.items()],
+        '-c',platform/'hook_loader.s','-o',loader_obj],'hook-loader-build.log')
+    run([gcc,'-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-nostdlib','-Wl,-Ttext=0x08014000',
+        '-Wl,-e,SlotEd_HookLoader',loader_obj,'-o',loader_elf],'hook-loader-link.log')
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',loader_elf,loader_bin],'hook-loader-copy.log')
+    loader=loader_bin.read_bytes()
+    if len(loader)>0x100:raise RuntimeError('ROM hook loader exceeds reservation')
+    hook=work/'hook.bin';hook.write_bytes(loader.ljust(0x100,b'\0')+image)
     if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
     profile=json.loads((platform/'firmware-profile.json').read_text())
-    profile.update({'hook_address':addresses['SlotEd_MenuHook'],
+    profile.update({'hook_address':0x08014000,'hook_runtime_address':addresses['SlotEd_MenuHook'],
+                    'hook_image_rom_offset':0x14100,'hook_image_ram_address':0x03004000,
+                    'hook_image_bytes':len(image),'boot_diagnostics':True,
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
     from everdrive_firmware import build_firmware
@@ -120,10 +138,11 @@ SECTIONS {
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
             'native_start_mode':0,'native_ingame_menu':'Unmodified native SST path and NORMAL launch mode',
+            'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':True,
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',
             'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
-    archive=output.parent/'slot-advance-everdrive-pro-firmware-test.zip'
+    archive=output.parent/'slot-advance-everdrive-pro-boot-test.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for path in output.rglob('*'):
             package.write(path,path.relative_to(output))

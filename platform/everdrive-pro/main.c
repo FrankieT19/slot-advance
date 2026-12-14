@@ -8,6 +8,7 @@
 #include "vendor/everdrive.h"
 #include "filesystem.h"
 #include "bridge.h"
+#include "boot_diag.h"
 
 #define SLOT_EVERDRIVE_PRO 1
 #define MAX_files 512
@@ -34,6 +35,15 @@ static FILINFO fileinfo;
 static void delay(unsigned ticks){while(ticks--)__asm__ volatile("nop");}
 #include "slot_audio_driver.h"
 static void UIAudio_PlayBack(void){}
+
+static void SlotEd_WriteFci(u32 address,void *data,u32 length) IWRAM_CODE;
+static void SlotEd_WriteFci(u32 address,void *data,u32 length)
+{
+    unsigned interrupts=REG_IME;REG_IME=0;
+    ed_fci_wr(address,data,length);
+    REG_IME=interrupts;
+}
+#define ed_fci_wr SlotEd_WriteFci
 
 static void SlotEd_Copy(const void *source,void *destination,unsigned length)
 {
@@ -150,8 +160,9 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 int main(void)
 {
     SlotEdMailbox mailbox;
-    REG_DISPCNT=MODE_3|BG2_ENABLE;REG_BLDCNT=0xff;REG_BLDY=16;
+    SlotEd_DiagStage(8,"08: frontend started",0);
     irqInit();irqSet(IRQ_VBLANK,Slot_VBlank);irqEnable(IRQ_VBLANK);
+    SlotEd_DiagStage(9,"09: frontend MCU init",0);
     ed_init(0);UIAudio_Init();
     memcpy(&mailbox,(const void*)SLOT_ED_MAILBOX_ADDRESS,sizeof(mailbox));
     if(SlotEd_Valid(&mailbox) && mailbox.boot_mode==BMOD_GBA_RETURN){
@@ -164,6 +175,7 @@ int main(void)
             strcpy(slot_return_filename,name+1);slot_return_platform=mailbox.platform;slot_return_pending=1;
         }
     }
-    if(!slot_return_pending){Slot_BootSplash();Slot_FadeBlack();}
+    if(!slot_return_pending){REG_BLDCNT=0xff;REG_BLDY=16;Slot_BootSplash();Slot_FadeBlack();}
+    SlotEd_DiagStage(10,"10: reading library",0);
     Slot_Run();
 }

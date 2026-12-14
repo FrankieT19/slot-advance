@@ -20,7 +20,7 @@ def main():
     differing=[a.name.decode() for a,b in zip(stock,changed) if a!=b]
     assert differing==[MENU]
     assert all(a==b for a,b in zip(stock,changed) if a.name!=MENU.encode())
-    (work/'firmware-menu-test.gba').write_bytes(menu)
+    assert (work/'firmware-menu-test.gba').read_bytes()==menu
     assert (args.package/'RESTORE/edgba-pro-fw-v26.1026.efu').read_bytes()==original
     assert (args.package/'SD_CARD/SLOTADV/FRONTEND.BIN').read_bytes()==(work/'slot-pro.gba').read_bytes()
     assert not list((args.package/'SD_CARD').glob('*.gba'))

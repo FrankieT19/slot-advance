@@ -13,7 +13,11 @@ def main():
         (work/'payload-symbols.txt').read_text().splitlines() if len(line.split())==3}
     payload=bytearray((work/'slot-pro.gba').read_bytes())
     def stub(name,code):
-        struct.pack_into('<'+'H'*len(code),payload,symbols[name]-0x08400000,*code)
+        address=symbols[name]
+        offset=(symbols['__iwram_lma']-0x08400000+address-0x03000000 if 0x03000000<=address<0x03008000 else address-0x08400000)
+        struct.pack_into('<'+'H'*len(code),payload,offset,*code)
+    for name in ['ed_init','ed_fci_wr','ed_fs_file_read_fci','SlotEd_WriteFci']:
+        if name in symbols:assert 0x03000000<=symbols[name]<0x03007000,(name,hex(symbols[name]))
     stub('ed_init',[0x4770]);stub('ed_fci_wr',[0x4770])
     stub('ed_fs_file_open',[0x2004,0x4770]);stub('ed_fs_dir_load',[0x2005,0x4770])
     stub('ed_rtc_get',[0x2100,0x6001,0x8081,0x4770])

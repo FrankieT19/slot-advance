@@ -47,6 +47,10 @@ def patch_menu(stock,hook,profile):
     if len(stock)!=profile['menu_bytes'] or hashlib.sha256(stock).hexdigest()!=profile['menu_sha256']:raise ValueError('Unsupported native menu')
     for offset,key in [(profile['entry_offset'],'entry_original'),(profile['browser_offset'],'browser_original')]:
         if stock[offset:offset+4].hex()!=profile[key]:raise ValueError('Native patch-site mismatch')
+    if 'hook_image_ram_address' in profile:
+        native_iwram_end=struct.unpack_from('<I',stock,0x1d8)[0]
+        if native_iwram_end>profile['hook_image_ram_address'] or profile['hook_image_ram_address']+profile['hook_image_bytes']>0x03007000:
+            raise ValueError('Hook overlaps native IWRAM data or stack reservation')
     end=(profile['hook_offset']+len(hook)+3)&~3
     if len(stock)>profile['hook_offset'] or end>0x40000:raise ValueError('Menu/hook overlap or native size limit')
     menu=bytearray(end);menu[:len(stock)]=stock;menu[profile['hook_offset']:profile['hook_offset']+len(hook)]=hook
