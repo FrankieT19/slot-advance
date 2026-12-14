@@ -1,9 +1,13 @@
-/* Temporary hardware-test boot stages. No SD writes or firmware operations. */
+/* Keep normal handoffs black; display diagnostics only for an actual failure. */
 #ifndef SLOT_ED_BOOT_DIAG_H
 #define SLOT_ED_BOOT_DIAG_H
 #include <gba.h>
 #include "slot_assets.h"
 #define SLOT_ED_DIAG_ADDRESS 0x0203ffe0u
+static void SlotEd_BlackScreen(void)
+{
+    REG_BLDCNT=0x00ff;REG_BLDY=16;REG_DISPCNT=MODE_3|BG2_ENABLE;
+}
 static void SlotEd_DiagText(const char *text,unsigned x,unsigned y)
 {
     volatile u16 *screen=(volatile u16*)0x06000000;

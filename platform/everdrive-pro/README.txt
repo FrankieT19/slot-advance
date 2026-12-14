@@ -1,10 +1,8 @@
-slot. advance - EverDrive GBA Pro boot diagnostic test
+slot. advance - EverDrive GBA Pro local test
 
 Replace BOTH the EFU and SLOTADV/FRONTEND.BIN with this build's files.
-This test moves the transfer driver into internal RAM and shows numbered boot
-stages. If startup stops, report the last line and hexadecimal code displayed.
-If it still shows only the original wallpaper, report that instead.
-At a displayed boot error, B restarts into the original EverDrive menu.
+Normal startup and return screens stay black until the slot transition.
+At an actual frontend loading error, B restarts the original EverDrive menu.
 
 This installs slot. advance as the default power-on menu.
 For EverDrive GBA Pro only; based on official firmware v26.1026.
@@ -18,7 +16,10 @@ For EverDrive GBA Pro only; based on official firmware v26.1026.
 Put games in Games/GBA, Games/GB and Games/GBC.
 Keep your existing edgba folder. A syscore folder on the SD card is not needed.
 GB/GBC use the emulators in edgba/edapp/gb and edgba/edapp/gbc.
-Artwork goes in SYSTEM/SLOT; the included Label Converter uses that format.
+Artwork uses the same format as the EZ-Flash version. Copy your complete
+SYSTEM/SLOT folder, including CARTS and CARTS_FLAT; LABELS alone is not enough.
+Keep ROM filenames unchanged so they match the artwork. The included Label
+Converter can prepare artwork from Cart Studio labels.
 
 Left/Right chooses a game. L/R changes shelf. A plays. Start opens Settings.
 Select opens the original EverDrive menu for cartridge settings and the clock.

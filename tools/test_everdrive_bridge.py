@@ -6,6 +6,7 @@ No modified stock ROM used here is included in the test package.
 from pathlib import Path
 import argparse, ctypes as C, json, struct, tempfile
 from test_preview import Emulator
+from boot_entry import thumb_bl
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -28,9 +29,23 @@ def main():
         def put(data,offset,halfwords):
             struct.pack_into('<'+'H'*len(halfwords),data,offset,*halfwords)
         def marker(data,offset,value):
-            # ldr r2, literal; mov r0,value; str r0,[r2,#12]; b .
-            put(data,offset,[0x4a01,0x2000|value,0x60d0,0xe7fe])
-            struct.pack_into('<I',data,offset+8,0x0203ffb0)
+            # Exercise the actual patched native display setter, recording its
+            # blend registers before stopping at the normal dispatch marker.
+            ops=[];literals=[]
+            def literal(register,address):
+                literals.append((len(ops),register,address));ops.append(0)
+            literal(2,0x05000000);literal(0,0x7fff);ops.extend([0x8010,0x2001])
+            ops.extend(struct.unpack('<HH',thumb_bl(offset+len(ops)*2,0xbe64)))
+            literal(2,0x04000050);ops.append(0x8811)
+            literal(3,0x0203ffa0);ops.append(0x8019)
+            literal(2,0x0203ffb0);ops.extend([0x2000|value,0x60d0,0xe7fe])
+            if (offset+len(ops)*2)%4:ops.append(0x46c0)
+            code=bytearray(struct.pack('<'+'H'*len(ops),*ops))
+            for index,register,address in literals:
+                distance=offset+len(code)-((offset+index*2+4)&~3)
+                struct.pack_into('<H',code,index*2,0x4800|(register<<8)|(distance//4))
+                code+=struct.pack('<I',address)
+            data[offset:offset+len(code)]=code
         def mailbox(action):
             data=bytearray(276)
             struct.pack_into('<4I',data,0,0x50544c53,action,2,0)
@@ -40,14 +55,15 @@ def main():
             for byte in data[:-4]:value=((value^byte)*16777619)&0xffffffff
             struct.pack_into('<I',data,272,value)
             return data
-        cases=[(0,1,0xe003),(0x4252,1,1),(0x4252,2,9),(0x5452,0,0xe003),(0x5453,1,13),(0,0,42),(0,0,0xe007)]
+        cases=[(0,1,0xe003),(0x4252,1,1),(0x4252,2,9),(0x5452,0,0xe003),(0x5453,1,13),(0,0,42),(0x5452,0,42),(0,0,0xe007)]
         for mode,action,expected in cases:
             data=original.copy()
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action)
             # Let native main reach its normal browser/SST boundary without
             # waiting for the absent MCU. All dispatch/CRT instructions stay real.
-            put(data,0x353c,[0x2000,0x4770])
+            put(data,0x353c,[0x4a04,0x8811,0x4b04,0x8019,0x3250,0x8811,0x8059,0x2000,0x4770,0x46c0])
+            struct.pack_into('<II',data,0x3550,0x04000000,0x0203ff90)
             put(data,hook_offset('ed_fci_wr'),[0x4770])
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
             marker(data,0x6010,9);marker(data,0xa7d0,13)
@@ -75,6 +91,14 @@ def main():
             try:
                 emulator.load(rom);emulator.run(40)
                 memory=emulator.ewram[0]
+                native_visible=C.c_uint.from_address(emulator.iwram[0]+0x3ff0).value
+                assert native_visible==int(expected in (9,13)),(hex(mode),action,native_visible)
+                initial_display,initial_blend=struct.unpack('<HH',C.string_at(memory+0x3ff90,4))
+                if native_visible:
+                    # The original HLE BIOS display state must reach native
+                    # initialisation unchanged for SST/browser requests.
+                    assert initial_display==0x80 and initial_blend==0,(hex(initial_display),hex(initial_blend))
+                else:assert initial_display==0 and initial_blend==0xff
                 assert C.string_at(memory+0xc0,4)==data[0xc0:0xc4]
                 assert C.string_at(memory+0xc4,8)==bytes.fromhex('2846014b1847c046')
                 path,prepare_mode,start_mode,mark=struct.unpack('<4I',C.string_at(memory+0x3ffb0,16))
@@ -91,9 +115,14 @@ def main():
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
                     assert C.string_at(pointer)==b'/Games/GBC/Bridge test.gbc'
                 else:assert path==0 and prepare_mode==0 and start_mode==0
+                if expected in (1,9,13):
+                    blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
+                    assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))
+                if expected in (1,42):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
+                if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'Real ROM-to-IWRAM hook relocation; cold boot handoff, visible missing-file/mapping errors, NORMAL-mode native IGM dispatch, original browser/SST dispatch.',
+        'checks':'ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

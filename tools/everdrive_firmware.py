@@ -49,13 +49,24 @@ def patch_menu(stock,hook,profile):
         if stock[offset:offset+4].hex()!=profile[key]:raise ValueError('Native patch-site mismatch')
     if 'hook_image_ram_address' in profile:
         native_iwram_end=struct.unpack_from('<I',stock,0x1d8)[0]
-        if native_iwram_end>profile['hook_image_ram_address'] or profile['hook_image_ram_address']+profile['hook_image_bytes']>0x03007000:
+        if native_iwram_end>min(profile['hook_image_ram_address'],0x03003ff0) or profile['hook_image_ram_address']+profile['hook_image_bytes']>0x03007000:
             raise ValueError('Hook overlaps native IWRAM data or stack reservation')
     end=(profile['hook_offset']+len(hook)+3)&~3
     if len(stock)>profile['hook_offset'] or end>0x40000:raise ValueError('Menu/hook overlap or native size limit')
     menu=bytearray(end);menu[:len(stock)]=stock;menu[profile['hook_offset']:profile['hook_offset']+len(hook)]=hook
     menu[0xc4:0xcc]=bytes.fromhex('2846014b1847c046')
     struct.pack_into('<I',menu,0xcc,profile['hook_address']|1)
+    if 'black_entry_address' in profile:
+        if stock[0xe0:0xe4]!=bytes.fromhex('0103a0e3') or stock[0xbe64:0xbe6c]!=bytes.fromhex('0c4b598a8023db04'):
+            raise ValueError('Native display patch-site mismatch')
+        native_copy_end=struct.unpack_from('<I',stock,0x1bc)[0]-0x02000000
+        if profile['hook_offset']+0x200>native_copy_end:
+            raise ValueError('Early black wrapper is outside the native CRT relocation')
+        target=profile['black_entry_address']-0x08000000
+        struct.pack_into('<I',menu,0xe0,0xea000000|((target-0xe8)//4))
+        # Thumb literal veneer in the EWRAM-relocated native graphics routine.
+        menu[0xbe64:0xbe68]=bytes.fromhex('004b1847')
+        struct.pack_into('<I',menu,0xbe68,profile['display_gate_address']|1)
     distance=0xc4-(profile['browser_offset']+4)
     struct.pack_into('<HH',menu,profile['browser_offset'],0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
     return bytes(menu)

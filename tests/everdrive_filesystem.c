@@ -4,7 +4,8 @@
 #include <stdint.h>
 typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32;typedef volatile u16 vu16;
 #include "../platform/everdrive-pro/filesystem.h"
-typedef struct {char name[300],data[1024];unsigned size,exists;} MockFile;
+#include "../common/slot_format.h"
+typedef struct {char name[300],data[32768];unsigned size,exists;} MockFile;
 static MockFile files[8];static int active=-1;static unsigned cursor,copy_fault,close_fault;
 static int find(const char *name){int i;for(i=0;i<8;i++)if(files[i].exists&&!strcmp(files[i].name,name))return i;return -1;}
 u8 ed_fs_file_open(u8 *name,u8 mode){
@@ -20,10 +21,10 @@ u8 ed_fs_file_close(void){assert(active>=0);active=-1;return close_fault?FR_DISK
 u32 ed_fs_file_available(void){assert(active>=0);return files[active].size-cursor;}
 u8 ed_fs_file_set_ptr(u32 position){assert(active>=0);cursor=position;return 0;}
 u8 ed_fs_file_read(void *data,u32 length){assert(active>=0 && cursor+length<=files[active].size);memcpy(data,files[active].data+cursor,length);cursor+=length;return 0;}
-u8 ed_fs_file_write(void *data,u32 length){assert(active>=0 && cursor+length<1024);memcpy(files[active].data+cursor,data,length);cursor+=length;if(cursor>files[active].size)files[active].size=cursor;return 0;}
+u8 ed_fs_file_write(void *data,u32 length){assert(active>=0 && cursor+length<sizeof(files[active].data));memcpy(files[active].data+cursor,data,length);cursor+=length;if(cursor>files[active].size)files[active].size=cursor;return 0;}
 u8 ed_fs_file_info(u8 *name,FileInfo *info){int i=find((char*)name);if(i<0 && strcmp((char*)name,"Games"))return FR_NO_FILE;info->size=i<0?0:files[i].size;info->is_dir=i<0?AT_DIR:0;strcpy((char*)info->file_name,(char*)name);return 0;}
 u8 ed_fs_file_del(u8 *name){int i=find((char*)name);if(i<0)return FR_NO_FILE;files[i].exists=0;return 0;}
-u8 ed_fs_file_copy(u8 *from,u8 *to,u8 mode){int src=find((char*)from),i;(void)mode;assert(active==-1);if(copy_fault)return FR_DISK_ERR;if(src<0)return FR_NO_FILE;if(find((char*)to)>=0)return FR_EXIST;for(i=0;i<8&&files[i].exists;i++);assert(i<8);files[i]=files[src];strcpy(files[i].name,(char*)to);return 0;}
+u8 ed_fs_file_copy(u8 *from,u8 *to,u8 mode){int src=find((char*)from),i;assert(active==-1);if(!(mode&FA_WRITE))return 7;if(copy_fault)return FR_DISK_ERR;if(src<0)return FR_NO_FILE;if(find((char*)to)>=0)return FR_EXIST;for(i=0;i<8&&files[i].exists;i++);assert(i<8);files[i]=files[src];strcpy(files[i].name,(char*)to);return 0;}
 u8 ed_fs_dir_make(u8 *path){(void)path;return 0;}
 u8 ed_fs_dir_load(u8 *path,u8 options){(void)path;(void)options;return 0;}
 void ed_fs_dir_get_size(u16 *size){*size=0;}
@@ -50,5 +51,39 @@ __declspec(dllexport) int run_tests(void){
     assert(f_chdir("/Games")==0);assert(f_open(&c,"Test",FA_CREATE_NEW|FA_WRITE)==0&&!strcmp(c.path,"Games/Test"));assert(f_close(&c)==0);
     assert(f_read(&c,data,1,&got)==FR_INVALID_NAME && got==0);
     assert(f_rename("/missing","/none")==FR_NO_FILE);
+    /* Settings commits must survive repeated replacement, with the previous
+       file intact when a copy fails. The MCU requires explicit FA_WRITE. */
+    memset(files,0,sizeof(files));
+    assert(f_open(&a,"/SLOTADV/SETTINGS.TMP",FA_CREATE_ALWAYS|FA_WRITE)==0);
+    assert(f_write(&a,"Theme=1\n",8,&got)==0);assert(f_close(&a)==0);
+    assert(f_rename("/SLOTADV/SETTINGS.TXT","/SLOTADV/SETTINGS.BAK")==FR_NO_FILE);
+    assert(f_rename("/SLOTADV/SETTINGS.TMP","/SLOTADV/SETTINGS.TXT")==0);
+    assert(f_open(&a,"/SLOTADV/SETTINGS.TMP",FA_CREATE_ALWAYS|FA_WRITE)==0);
+    assert(f_write(&a,"Theme=2\n",8,&got)==0);assert(f_close(&a)==0);
+    assert(f_rename("/SLOTADV/SETTINGS.TXT","/SLOTADV/SETTINGS.BAK")==0);
+    copy_fault=1;assert(f_rename("/SLOTADV/SETTINGS.TMP","/SLOTADV/SETTINGS.TXT")==FR_DISK_ERR);copy_fault=0;
+    assert(find("SLOTADV/SETTINGS.BAK")>=0 && find("SLOTADV/SETTINGS.TMP")>=0);
+    assert(f_rename("/SLOTADV/SETTINGS.TMP","/SLOTADV/SETTINGS.TXT")==0);
+    assert(f_open(&a,"/SLOTADV/SETTINGS.TXT",FA_READ)==0);
+    assert(f_gets(data,sizeof(data),&a) && !strcmp(data,"Theme=2\n"));assert(f_close(&a)==0);
+    assert(f_open(&a,"/SLOTADV/SETTINGS.BAK",FA_READ)==0);
+    assert(f_gets(data,sizeof(data),&a) && !strcmp(data,"Theme=1\n"));assert(f_close(&a)==0);
     return 0;
+}
+
+__declspec(dllexport) int test_bitmap(const char *fixture,const char *card_path,unsigned width,unsigned height){
+    FIL image;UINT got;unsigned offset;unsigned char header[54],rows[120*24*2];
+    FILE *source=fopen(fixture,"rb");assert(source && active==-1);
+    memset(files,0,sizeof(files));strcpy(files[0].name,card_path);files[0].exists=1;
+    files[0].size=fread(files[0].data,1,sizeof(files[0].data),source);fclose(source);
+    char path[300];snprintf(path,sizeof(path),"/%s",card_path);
+    assert(f_open(&image,path,FA_READ)==0);
+    assert(f_read(&image,header,sizeof(header),&got)==0 && got==sizeof(header));
+    assert(Slot_BMPValid(header,f_size(&image),width,height));
+    /* The same 24-row chunks used by the real carousel art streamer. */
+    for(offset=54;offset<files[0].size;offset+=got){
+        assert(f_read(&image,rows,width*24*2,&got)==0 && got>0);
+        assert(!memcmp(rows,files[0].data+offset,got));
+    }
+    assert(f_close(&image)==0);return 0;
 }

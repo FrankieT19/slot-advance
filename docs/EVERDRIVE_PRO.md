@@ -25,25 +25,43 @@ frontend or Mode-A setup. The standalone bootstrap experiment is not shipped.
 
 ### Hardware boot investigation
 
-The first installed build stalls at the native theme wallpaper on hardware,
-including after a power cycle. The exact stopping point has not yet been
-observed. The next local boot-test build moves the hook and its MCU driver
-into IWRAM before transfers, instead of executing them from cartridge PSRAM
-while asking the MCU to modify that memory. The frontend driver also runs
-from IWRAM, and its FCI writes mask/restore IRQs. This removes an untested
-hardware assumption; it is a candidate fix, not a confirmed diagnosis.
+The first installed build stalled at the native theme wallpaper on hardware.
+The IWRAM boot-test build now boots into slot. and launches games on the user's
+Pro. It moves the hook and its MCU driver into IWRAM before transfers, instead
+of executing them from cartridge PSRAM while asking the MCU to modify that
+memory. The frontend driver also runs from IWRAM, and its FCI writes mask and
+restore IRQs. Save persistence and artwork still need physical verification.
 
-The ROM loader at 0x08014000 copies the hook image from 0x08014100 to
+The ROM loader at 0x08014000 copies the hook image from 0x08014200 to
 0x03004000, beyond native static data ending at 0x030038c8 and below the
 reserved stack boundary 0x03007000. The loader preserves the native return
 address, r0 boot mode and callee-saved registers. Link-time checks enforce the
 region limits and reject mutable hook static storage.
 
-Temporary numbered screens mark hook entry, mailbox write, file open/size,
-payload transfer/close/window verification, frontend entry, MCU initialisation
-and library loading. Missing/corrupt-size files and invalid payload mappings
-show a code instead of silently falling back. B reboots through the native CRT
-into the original menu. No diagnostic files are written to the SD card.
+The current polish test removes normal numbered screens. Native CRT entry
+sets full black brightness before native theme initialisation for slot handoffs;
+SST and explicit browser requests retain the original entry display state.
+Its wrapper
+resumes in the same ROM/EWRAM address space, preserving the CRT relocation.
+At entry it captures whether this is a native SST/browser request in the free
+IWRAM word at 0x03003ff0, before native initialisation consumes the boot mode.
+A version-pinned gate at native display setter 0x0200be64 keeps cold boot,
+launch and return black, while replaying the original setter for native SST
+and explicit browser requests. No native save or game-loading work is skipped.
+The frontend fades to its splash on cold boot and fades into its existing
+eject replay on a matched game return. Only actual missing/corrupt payload
+errors show diagnostics; B reboots into the original menu.
+
+Settings replacement uses the MCU copy/delete adapter. The copy destination
+now explicitly includes FA_WRITE as well as FA_CREATE_NEW; omission caused
+the reported write errors. Tests enforce this flag and verify settings
+replacement, previous-snapshot retention and copy failure recovery.
+
+Artwork remains exactly compatible with the Omega converter: the complete
+/SYSTEM/SLOT/CARTS and CARTS_FLAT trees must be copied, matching ROM stems.
+The LABELS tree alone contains cropped labels, not complete cartridge BMPs.
+Real converter BMPs for both styles and all three systems are streamed through
+the Pro filesystem facade in the host test; physical cartridge IO is mocked.
 
 Only the menu.dat entry inside official firmware is patched. Its normal browser
 boundary enters slot. Native startup/save recovery, game preparation, saves,
@@ -78,9 +96,9 @@ changes only menu.dat and dependent length/CRC fields. Every non-menu entry,
 including MCU, FPGA, ROM database and themes, is checked byte for byte.
 The original EFU is included separately under RESTORE.
 
-The tools construct/verify files locally and never flash hardware. The first
-package was accepted by the normal EverDrive updater, but stalled at startup.
-This boot-test package still needs a physical installation and boot test.
+The tools construct/verify files locally and never flash hardware. The earlier
+IWRAM package was installed and boots/launches games on hardware. The current
+polish package still needs physical checks of settings, artwork and transitions.
 
 ## Pinned ABI and memory
 
@@ -95,14 +113,17 @@ These are private v26.1026 addresses, not a supported public ABI.
 | Native start | Thumb 0x02003275, argument **0** |
 | Native mode/IGM dispatcher | Thumb 0x0200a345 |
 | ROM hook loader | ROM 0x08014000 |
-| Hook image storage / execution | ROM 0x08014100 / IWRAM 0x03004000 |
+| Hook image storage / execution | ROM 0x08014200 / IWRAM 0x03004000 |
+| Native display request flag | IWRAM 0x03003ff0 |
+| Native display setter gate | EWRAM 0x0200be64 |
 | Checksummed mailbox | RAM1 offset 0x60000 |
 | Frontend | RAM1 offset 0x400000, maximum 2 MiB |
 | Artwork cache | RAM1 0x770000 to 0x78e000 |
 | File table | RAM1 0x7a0000 to 0x7ad000 |
 | Native save cache, untouched | RAM1 0x7e0000 to 0x800000 |
 
-The original CRT entry is unchanged. The native CRT relocates into EWRAM;
+The native CRT entry is wrapped only to set black and capture the display request.
+The native CRT still relocates into EWRAM;
 the veneer enters the ROM loader, which relocates the hook into IWRAM before IO.
 Native operations restart the native CRT first. The patched menu remains
 within its 256 KiB reservation. Frontend limits remain 512 games per shelf and
@@ -122,9 +143,10 @@ python tools/test_everdrive_filesystem.py --tcc path/to/tcc
 
 Tests cover EFU round-trip/corruption checks, exact non-menu preservation,
 stock restore identity, cold boot entering the frontend, real native CRT,
-Normal-mode IGM setup, native SST dispatch, frontend CRT/UI and the filesystem
-adapter. MCU/loader calls are mocked in emulator tests: physical save
-correctness, SD timing, firmware acceptance and transitions still need testing.
+Normal-mode IGM setup, visible native SST/browser versus black launch,
+frontend CRT/UI and the filesystem adapter. MCU/loader calls are mocked in
+emulator tests: physical save correctness, SD timing and the new transitions
+still need testing.
 
 First hardware checks: install, power-cycle into slot., native L+R menu in a
 supported GBA game, saves after another game and power-off, return/eject,

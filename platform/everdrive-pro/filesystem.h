@@ -148,7 +148,7 @@ static FRESULT f_rename(const char *from,const char *to)
         unsigned result=ed_fs_file_close();slot_ed_open_file=0;
         if(result)return result;
     }
-    unsigned result=ed_fs_file_copy((u8*)src,(u8*)dst,FA_CREATE_NEW);
+    unsigned result=ed_fs_file_copy((u8*)src,(u8*)dst,FA_WRITE|FA_CREATE_NEW);
     if(result)return result;
     return ed_fs_file_del((u8*)src);
 }

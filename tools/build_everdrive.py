@@ -98,21 +98,25 @@ SECTIONS {
     image=hook_image.read_bytes();image+=b'\0'*(-len(image)%4)
     if len(image)>0x3000:raise RuntimeError('Hook exceeds IWRAM 4000..7000 window')
     loader_obj=work/'hook-loader.o';loader_elf=work/'hook-loader.elf';loader_bin=work/'hook-loader.bin'
-    definitions={'SLOT_ED_HOOK_IMAGE_ROM':0x08014100,'SLOT_ED_HOOK_IMAGE_RAM':0x03004000,
+    definitions={'SLOT_ED_HOOK_IMAGE_ROM':0x08014200,'SLOT_ED_HOOK_IMAGE_RAM':0x03004000,
                  'SLOT_ED_HOOK_IMAGE_END':0x03004000+len(image),'SLOT_ED_HOOK_ENTRY':addresses['SlotEd_MenuHook']|1}
     run([gcc,*flags,*['-Wa,--defsym,'+key+'='+hex(value) for key,value in definitions.items()],
         '-c',platform/'hook_loader.s','-o',loader_obj],'hook-loader-build.log')
     run([gcc,'-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-nostdlib','-Wl,-Ttext=0x08014000',
         '-Wl,-e,SlotEd_HookLoader',loader_obj,'-o',loader_elf],'hook-loader-link.log')
     run([binary/'arm-none-eabi-objcopy.exe','-O','binary',loader_elf,loader_bin],'hook-loader-copy.log')
+    loader_symbols=run([binary/'arm-none-eabi-nm.exe','-n',loader_elf],'hook-loader-symbols.txt')
+    loader_addresses={line.split()[-1]:int(line.split()[0],16) for line in loader_symbols.splitlines() if len(line.split())==3}
     loader=loader_bin.read_bytes()
-    if len(loader)>0x100:raise RuntimeError('ROM hook loader exceeds reservation')
-    hook=work/'hook.bin';hook.write_bytes(loader.ljust(0x100,b'\0')+image)
+    if len(loader)>0x200:raise RuntimeError('ROM hook loader exceeds reservation')
+    hook=work/'hook.bin';hook.write_bytes(loader.ljust(0x200,b'\0')+image)
     if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
     profile=json.loads((platform/'firmware-profile.json').read_text())
     profile.update({'hook_address':0x08014000,'hook_runtime_address':addresses['SlotEd_MenuHook'],
-                    'hook_image_rom_offset':0x14100,'hook_image_ram_address':0x03004000,
-                    'hook_image_bytes':len(image),'boot_diagnostics':True,
+                    'hook_image_rom_offset':0x14200,'hook_image_ram_address':0x03004000,
+                    'hook_image_bytes':len(image),'boot_diagnostics':False,
+                    'black_entry_address':loader_addresses['SlotEd_BlackEntry'],
+                    'display_gate_address':loader_addresses['SlotEd_DisplayGate'],
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
     from everdrive_firmware import build_firmware
@@ -138,11 +142,12 @@ SECTIONS {
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
             'native_start_mode':0,'native_ingame_menu':'Unmodified native SST path and NORMAL launch mode',
-            'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':True,
+            'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':False,
+            'native_display_gate':True,
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',
             'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
-    archive=output.parent/'slot-advance-everdrive-pro-boot-test.zip'
+    archive=output.with_suffix('.zip')
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for path in output.rglob('*'):
             package.write(path,path.relative_to(output))

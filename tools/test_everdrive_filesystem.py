@@ -20,9 +20,17 @@ def main():
             assert tcc.tcc_output_file(state,str(dll).encode())==0
         finally:tcc.tcc_delete(state)
         library=C.CDLL(str(dll));assert library.run_tests()==0
+        library.test_bitmap.argtypes=[C.c_char_p,C.c_char_p,C.c_uint,C.c_uint]
+        artwork_cases=0
+        for style in ['CARTS','CARTS_FLAT']:
+            for platform,width,height in [('GBA',120,71),('GB',104,112),('GBC',104,112)]:
+                fixture=next((ROOT/'examples/converted/SYSTEM/SLOT'/style/platform).glob('*.bmp'))
+                path=fixture.relative_to(ROOT/'examples/converted').as_posix()
+                assert library.test_bitmap(str(fixture).encode(),path.encode(),width,height)==0
+                artwork_cases+=1
         handle=library._handle;del library
         C.windll.kernel32.FreeLibrary.argtypes=[C.c_void_p];C.windll.kernel32.FreeLibrary(handle)
-    report={'status':'pass','scope':'Interleaved logical streams, line cache and raw reads, non-truncating reopen, EOF, directory flags, copy/delete rename, copy/close failures, relative paths and closed handles. MCU mocked.'}
+    report={'status':'pass','artwork_cases':artwork_cases,'scope':'Real EZ-Flash converter BMPs through the Pro facade, both styles/all shelves; settings replacement/backup/copy failure with required write flag; interleaved streams, EOF, paths and closed handles. MCU mocked.'}
     (ROOT/'work/everdrive-pro/filesystem-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 

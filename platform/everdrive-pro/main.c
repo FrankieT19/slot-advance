@@ -160,9 +160,8 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 int main(void)
 {
     SlotEdMailbox mailbox;
-    SlotEd_DiagStage(8,"08: frontend started",0);
+    SlotEd_BlackScreen();
     irqInit();irqSet(IRQ_VBLANK,Slot_VBlank);irqEnable(IRQ_VBLANK);
-    SlotEd_DiagStage(9,"09: frontend MCU init",0);
     ed_init(0);UIAudio_Init();
     memcpy(&mailbox,(const void*)SLOT_ED_MAILBOX_ADDRESS,sizeof(mailbox));
     if(SlotEd_Valid(&mailbox) && mailbox.boot_mode==BMOD_GBA_RETURN){
@@ -176,6 +175,5 @@ int main(void)
         }
     }
     if(!slot_return_pending){REG_BLDCNT=0xff;REG_BLDY=16;Slot_BootSplash();Slot_FadeBlack();}
-    SlotEd_DiagStage(10,"10: reading library",0);
     Slot_Run();
 }

@@ -51,25 +51,19 @@ unsigned SlotEd_MenuHook(unsigned mode)
         if(!result)result=((StartRom)0x02003275)(SLOT_ED_NATIVE_NORMAL);
         return result;
     }
-    SlotEd_DiagStage(1,"01: menu hook entered",mode);
+    SlotEd_BlackScreen();
     mailbox.action=SLOT_ED_IDLE;mailbox.boot_mode=mode;
     mailbox.checksum=SlotEd_Checksum(&mailbox);
-    SlotEd_DiagStage(2,"02: writing boot record",0);
     ed_fci_wr(SLOT_ED_MAILBOX_FCI,&mailbox,sizeof(mailbox));
-    SlotEd_DiagStage(3,"03: opening FRONTEND.BIN",0);
     result=ed_fs_file_open((u8*)SLOT_ED_PAYLOAD_PATH,FA_READ);
     if(result)boot_failure(0xe003,"Cannot open FRONTEND.BIN",result);
-    SlotEd_DiagStage(4,"04: reading file size",0);
     unsigned size=ed_fs_file_available();
     if(size<192 || size>0x200000){ed_fs_file_close();boot_failure(0xe004,"Invalid frontend size",size);}
-    SlotEd_DiagStage(5,"05: loading frontend",size);
     result=ed_fs_file_read_fci(SLOT_ED_PAYLOAD_FCI,size);
-    SlotEd_DiagStage(6,"06: closing file",result);
     if(ed_fs_file_close())result=1;
     if(result)boot_failure(0xe006,"Frontend read failed",result);
     if(memcmp((const void*)(SLOT_ED_PAYLOAD_ADDRESS+0xac),"SLTP",4))
         boot_failure(0xe007,"Payload window mismatch",*(volatile unsigned*)(SLOT_ED_PAYLOAD_ADDRESS+0xac));
-    SlotEd_DiagStage(7,"07: entering frontend",SLOT_ED_PAYLOAD_ADDRESS);
     /* Enter the payload's normal CRT. Its data/BSS replace stock work RAM.
        Every later native operation reboots through the stock CRT first. */
     __asm__ volatile("bx %0"::"r"(SLOT_ED_PAYLOAD_ADDRESS):"memory");
