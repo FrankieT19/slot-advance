@@ -1,0 +1,82 @@
+"""Parse/verify/repack Pro EFU containers; replace only the native menu entry.
+
+No hardware commands or flashing operations are performed by this module.
+"""
+from dataclasses import dataclass
+import hashlib,struct,zlib
+
+MENU='edgba/syscore/menu.dat'
+@dataclass
+class Entry:
+    header: bytes
+    name: bytes
+    data: bytes
+
+def unpack_efu(blob):
+    if len(blob)<64 or len(blob)%16:raise ValueError('Invalid EFU size/alignment')
+    words=struct.unpack('<16I',blob[:64])
+    if words[0]!=0xed240000 or words[2]!=64:raise ValueError('Not an EverDrive GBA Pro EFU')
+    end=64+words[3]
+    if end>len(blob) or len(blob)-end>=16 or any(x!=255 for x in blob[end:]):raise ValueError('Invalid EFU body/padding')
+    if zlib.crc32(blob[64:end])!=words[6]:raise ValueError('EFU body CRC mismatch')
+    if zlib.crc32(blob[:28])!=words[7]:raise ValueError('EFU header CRC mismatch')
+    entries=[];offset=64;names=set()
+    for _ in range(words[4]+words[5]):
+        if offset+16>end:raise ValueError('Truncated EFU entry')
+        header=blob[offset:offset+16];kind,length=header[:2];size,crc=struct.unpack_from('<II',header,8)
+        if kind not in (0,1) or not length or offset+16+length+size>end:raise ValueError('Invalid EFU entry')
+        name=blob[offset+16:offset+16+length];data=blob[offset+16+length:offset+16+length+size]
+        if name in names or b'\0' in name or b'\\' in name or any(p in (b'',b'.',b'..') for p in name.split(b'/')):raise ValueError('Invalid/duplicate EFU name')
+        if kind==1 and (size or crc):raise ValueError('Non-empty EFU directory')
+        if zlib.crc32(data)!=crc:raise ValueError('EFU entry CRC mismatch')
+        entries.append(Entry(header,name,data));names.add(name);offset+=16+length+size
+    if offset!=end or sum(e.header[0]==1 for e in entries)!=words[4] or sum(e.header[0]==0 for e in entries)!=words[5]:raise ValueError('EFU entry count/length mismatch')
+    return blob[:64],entries
+
+def pack_efu(header,entries):
+    body=bytearray()
+    for entry in entries:
+        h=bytearray(entry.header);struct.pack_into('<II',h,8,len(entry.data),zlib.crc32(entry.data))
+        body.extend(h+entry.name+entry.data)
+    h=bytearray(header)
+    struct.pack_into('<III',h,12,len(body),sum(e.header[0]==1 for e in entries),sum(e.header[0]==0 for e in entries))
+    struct.pack_into('<I',h,24,zlib.crc32(body));struct.pack_into('<I',h,28,zlib.crc32(h[:28]))
+    result=h+body;result.extend(b'\xff'*(-len(result)%16));return bytes(result)
+
+def patch_menu(stock,hook,profile):
+    if len(stock)!=profile['menu_bytes'] or hashlib.sha256(stock).hexdigest()!=profile['menu_sha256']:raise ValueError('Unsupported native menu')
+    for offset,key in [(profile['entry_offset'],'entry_original'),(profile['browser_offset'],'browser_original')]:
+        if stock[offset:offset+4].hex()!=profile[key]:raise ValueError('Native patch-site mismatch')
+    end=(profile['hook_offset']+len(hook)+3)&~3
+    if len(stock)>profile['hook_offset'] or end>0x40000:raise ValueError('Menu/hook overlap or native size limit')
+    menu=bytearray(end);menu[:len(stock)]=stock;menu[profile['hook_offset']:profile['hook_offset']+len(hook)]=hook
+    menu[0xc4:0xcc]=bytes.fromhex('2846014b1847c046')
+    struct.pack_into('<I',menu,0xcc,profile['hook_address']|1)
+    distance=0xc4-(profile['browser_offset']+4)
+    struct.pack_into('<HH',menu,profile['browser_offset'],0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
+    return bytes(menu)
+
+def build_firmware(original,hook,profile):
+    if hashlib.sha256(original).hexdigest()!=profile['firmware_sha256']:raise ValueError('Unsupported original firmware package')
+    header,entries=unpack_efu(original)
+    if pack_efu(header,entries)!=original:raise ValueError('Original EFU roundtrip is not lossless')
+    matches=[i for i,e in enumerate(entries) if e.name.decode('ascii')==MENU]
+    if len(matches)!=1:raise ValueError('Native menu not found exactly once')
+    index=matches[0];stock=entries[index]
+    menu=patch_menu(stock.data,hook,profile)
+    changed=entries.copy();changed[index]=Entry(stock.header,stock.name,menu)
+    result=pack_efu(header,changed)
+    if len(result)>0x80000:raise ValueError('Custom EFU exceeds the conservative 512 KiB budget')
+    _,verified=unpack_efu(result)
+    unchanged={}
+    for before,after in zip(entries,verified):
+        if before.name!=after.name:raise ValueError('EFU entry order/name changed')
+        if before.name!=MENU.encode():
+            if before!=after:raise ValueError('Non-menu firmware component changed')
+            unchanged[before.name.decode()]=hashlib.sha256(before.data).hexdigest()
+    report={'original_sha256':hashlib.sha256(original).hexdigest(),'custom_sha256':hashlib.sha256(result).hexdigest(),
+            'original_bytes':len(original),'custom_bytes':len(result),'changed_entries':[MENU],
+            'original_roundtrip_identical':True,'all_header_body_entry_crcs_valid':True,
+            'unchanged_components':unchanged,'menu_bytes':len(menu),'normal_boot_menu_patched':True,
+            'hardware_tested':False}
+    return result,menu,report

@@ -23,7 +23,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
     if(!SlotEd_Valid(&mailbox)){
         memset(&mailbox,0,sizeof(mailbox));
         mailbox.magic=SLOT_ED_MAGIC;
-        strcpy(mailbox.path,"SLOTADV/slot-pro.gba");
+        strcpy(mailbox.path,SLOT_ED_PAYLOAD_PATH);
     }
     if(mode==BMOD_GBA_REBOOT && mailbox.action==SLOT_ED_BROWSER)return native_browser();
     if(mode==BMOD_GBA_REBOOT && mailbox.action==SLOT_ED_LAUNCH){
@@ -32,7 +32,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
         mailbox.checksum=SlotEd_Checksum(&mailbox);
         ed_fci_wr(SLOT_ED_MAILBOX_FCI,&mailbox,sizeof(mailbox));
         result=((PrepareRom)0x02003071)(mailbox.path,1);
-        if(!result)result=((StartRom)0x02003275)(1);
+        if(!result)result=((StartRom)0x02003275)(SLOT_ED_NATIVE_NORMAL);
         return result;
     }
     mailbox.action=SLOT_ED_IDLE;mailbox.boot_mode=mode;

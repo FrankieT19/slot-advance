@@ -5,7 +5,7 @@ static void SlotEd_Help(void)
 {
     static const char *const lines[]={"Left/Right: choose game","L/R or Up/Down: change shelf",
         "A: play   Start: settings","Select: original EverDrive menu","B: back / original GBA options",
-        "In-game: use EverDrive hotkeys","Exit Game: return to shelf"};
+        "In-game: use EverDrive hotkeys","Exit Game: leave the game"};
     unsigned i,armed=0;
     Slot_Background();Slot_Centred("Help",15,Slot_Ink());
     for(i=0;i<sizeof(lines)/sizeof(*lines);i++)Slot_Text(lines[i],15,34+i*14,Slot_Ink());

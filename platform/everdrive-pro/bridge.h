@@ -4,11 +4,14 @@
 
 #define SLOT_ED_PAYLOAD_ADDRESS 0x08400000u
 #define SLOT_ED_PAYLOAD_FCI 0x04400000u
-#define SLOT_ED_PAYLOAD_PATH "SLOTADV/slot-pro.gba"
+#define SLOT_ED_PAYLOAD_PATH "SLOTADV/FRONTEND.BIN"
 #define SLOT_ED_MAILBOX_ADDRESS 0x08060000u
 #define SLOT_ED_MAILBOX_FCI 0x04060000u
 #define SLOT_ED_MAGIC 0x50544c53u
 enum { SLOT_ED_IDLE, SLOT_ED_LAUNCH, SLOT_ED_BROWSER };
+/* Native v26.1026 launch modes: 0 normal, 1 safe, 2 Mode-A, 3 Mode-B.
+   Safe and Mode-B bypass the native in-game-menu installer. */
+#define SLOT_ED_NATIVE_NORMAL 0u
 
 typedef struct {
     uint32_t magic,action,platform,boot_mode;

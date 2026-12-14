@@ -1,38 +1,42 @@
-slot. advance - EverDrive GBA Pro local test
+slot. advance - EverDrive GBA Pro firmware test
 
-Requires official Pro firmware v26.1026. Check Device Info in the EverDrive menu.
+This installs slot. advance as the default power-on menu.
+For EverDrive GBA Pro only; based on official firmware v26.1026.
 
-1. Back up your saves, extract this ZIP on your PC and connect the SD card.
-2. Run Install.bat, enter the SD-card drive letter, then choose Install.
-3. Put games in Games/GBA, Games/GB and Games/GBC.
-4. Safely eject the card and boot the EverDrive.
+1. Back up your saves. Copy the contents of SD_CARD to the SD-card root.
+   Keep your existing USERNAME.TXT if you have already set a name.
+2. In the EverDrive menu, select slot-advance-pro-test.efu, choose
+   Install Firmware and follow the prompts.
+3. After restarting, the cartridge should open slot. advance directly.
 
-Use existing slot. advance artwork in SYSTEM/SLOT and USERNAME.TXT at the root.
-The included Label Converter produces the same artwork format.
-GB/GBC games use the emulators installed in edgba/edapp/gb and edgba/edapp/gbc.
-Install those through the usual EverDrive setup before testing these shelves.
+Put games in Games/GBA, Games/GB and Games/GBC.
+Keep your existing edgba folder. A syscore folder on the SD card is not needed.
+GB/GBC use the emulators in edgba/edapp/gb and edgba/edapp/gbc.
+Artwork goes in SYSTEM/SLOT; the included Label Converter uses that format.
 
-Left/Right chooses a game. L/R changes shelf. A launches. Start opens Settings.
-Select opens the original EverDrive menu for cartridge options and diagnostics.
-Games use the original EverDrive loader, game configuration and save paths.
-Use the stock in-game menu's Exit Game to return. Its normal hotkey applies.
-The native EverDrive in-game menu is retained.
-Hold-Select exit and the Omega in-game menu are not used on this test port.
-Set the clock and cartridge options in the original EverDrive menu.
-Power-cycle to return to slot. after using the original file browser.
+Left/Right chooses a game. L/R changes shelf. A plays. Start opens Settings.
+Select opens the original EverDrive menu for cartridge settings and the clock.
+The default EverDrive in-game menu is retained, with its configured hotkey
+(L+R by default). The original loader handles saves, patches and game options.
+Omega's Hold Select shortcut and custom in-game menu are not used here.
 
-To restore the original menu, run Install.bat and choose Restore.
-The installer keeps a verified original menu backup inside SLOTADV.
-This installs an SD-card menu patch. Cartridge firmware is not reflashed.
+This is a local experimental firmware build. Software/emulator checks pass;
+physical installation, saving and return/eject transitions still need testing.
 
-This is an experimental local port, awaiting testing on a real GBA Pro.
-Its firmware bridge and memory layout have been inspected and built, and
-software checks exercise the frontend and installer. Launch, save recovery
-and warm-return behavior must be verified on the cartridge.
+Restore
+Copy RESTORE/edgba-pro-fw-v26.1026.efu to the SD card. Open the original
+EverDrive menu with Select and install that file to restore stock firmware.
+If the menu cannot boot, copy that official file to the SD-card root as
+recovery.efu and boot the cartridge to use its normal recovery process.
+Remove recovery.efu after recovery completes.
 
+Credits
 Art/design by Brandon Kowalski and Markus.
-GBA port by frankiet19, using slot. advance/DS Style rendering and navigation.
+GBA port by frankiet19, built on slot. advance/DS Style.
 EverDrive hardware library by Igor Golubovskiy (Krikzz), MIT licence.
+Firmware-access research informed by EverFront by Nelynes.
+Only the menu entry in the firmware package is modified; all other firmware
+components, including MCU and FPGA images, match the official package.
 
 EverDrive SDK licence:
 Copyright (c) 2026 krikzz

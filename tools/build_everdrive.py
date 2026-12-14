@@ -1,4 +1,4 @@
-"""Build the local EverDrive GBA Pro payload and version-pinned menu bridge."""
+"""Build a local default-boot Pro firmware package. Never flashes hardware."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -13,7 +13,8 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--devkitpro',type=Path,default=Path('C:/devkitPro'))
-    parser.add_argument('--output-dir',type=Path,default=ROOT/'dist/everdrive-pro')
+    parser.add_argument('--firmware',type=Path,required=True,help='Original official Pro v26.1026 EFU')
+    parser.add_argument('--output-dir',type=Path,default=ROOT/'dist/everdrive-pro-firmware')
     parser.add_argument('--converter',type=Path,help='Existing label converter EXE to bundle')
     args=parser.parse_args()
     sdk=args.devkitpro.resolve()
@@ -92,27 +93,37 @@ SECTIONS {
     symbols=run([binary/'arm-none-eabi-nm.exe','-n',hook_elf],'hook-symbols.txt')
     addresses={line.split()[-1]:int(line.split()[0],16) for line in symbols.splitlines() if len(line.split())==3}
     if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
-    output=args.output_dir.resolve()
-    output.mkdir(parents=True,exist_ok=True)
-    card=output/'SD_CARD/SLOTADV'
-    card.mkdir(parents=True,exist_ok=True)
-    shutil.copy2(rom,card/rom.name)
-    (output/'SD_CARD/USERNAME.TXT').write_bytes(b'')
-    for name in ['GBA','GB','GBC']:(output/'SD_CARD/Games'/name).mkdir(parents=True,exist_ok=True)
-    (output/'SD_CARD/SYSTEM/SLOT').mkdir(parents=True,exist_ok=True)
-    if args.converter:shutil.copy2(args.converter,output/'Label Converter.exe')
-    for source in [platform/'Install.ps1',platform/'Install.bat',platform/'README.txt']:
-        shutil.copy2(source,output/source.name)
-    shutil.copy2(hook,output/hook.name)
     profile=json.loads((platform/'firmware-profile.json').read_text())
     profile.update({'hook_address':addresses['SlotEd_MenuHook'],
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
-    (output/'firmware-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
+    from everdrive_firmware import build_firmware
+    original=args.firmware.read_bytes()
+    firmware,menu,firmware_report=build_firmware(original,hook.read_bytes(),profile)
+    (work/'firmware-validation.json').write_text(json.dumps(firmware_report,indent=2)+'\n')
+    (work/'firmware-menu-test.gba').write_bytes(menu)
+    output=args.output_dir.resolve()
+    output.mkdir(parents=True,exist_ok=True)
+    card=output/'SD_CARD/SLOTADV'
+    card.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(rom,card/'FRONTEND.BIN')
+    (output/'SD_CARD/slot-advance-pro-test.efu').write_bytes(firmware)
+    restore=output/'RESTORE';restore.mkdir(exist_ok=True)
+    (restore/'edgba-pro-fw-v26.1026.efu').write_bytes(original)
+    (output/'SD_CARD/USERNAME.TXT').write_bytes(b'')
+    for name in ['GBA','GB','GBC']:(output/'SD_CARD/Games'/name).mkdir(parents=True,exist_ok=True)
+    (output/'SD_CARD/SYSTEM/SLOT').mkdir(parents=True,exist_ok=True)
+    if args.converter:shutil.copy2(args.converter,output/'Label Converter.exe')
+    for source in [platform/'README.txt']:
+        shutil.copy2(source,output/source.name)
+    (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
+            'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
+            'native_start_mode':0,'native_ingame_menu':'Unmodified native SST path and NORMAL launch mode',
+            'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',
             'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
-    archive=output.parent/'slot-advance-everdrive-pro-local-test.zip'
+    archive=output.parent/'slot-advance-everdrive-pro-firmware-test.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for path in output.rglob('*'):
             package.write(path,path.relative_to(output))

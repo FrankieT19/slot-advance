@@ -4,29 +4,24 @@ The real cartridge MCU, save recovery and ROM loader still require hardware.
 No modified stock ROM used here is included in the test package.
 """
 from pathlib import Path
-import argparse, ctypes as C, json, struct, subprocess, tempfile
+import argparse, ctypes as C, json, struct, tempfile
 from test_preview import Emulator
 
 ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--package',type=Path,required=True)
     parser.add_argument('--stock-menu',type=Path,required=True)
+    parser.add_argument('--patched-menu',type=Path,default=ROOT/'work/everdrive-pro/firmware-menu-test.gba')
     parser.add_argument('--core',type=Path,required=True)
     args=parser.parse_args()
     symbols={line.split()[-1]:int(line.split()[0],16) for line in
         (ROOT/'work/everdrive-pro/hook-symbols.txt').read_text().splitlines() if len(line.split())==3}
     with tempfile.TemporaryDirectory(dir=ROOT/'work') as directory:
         card=Path(directory)
-        menu=card/'edgba/syscore/menu.dat';menu.parent.mkdir(parents=True)
-        menu.write_bytes(args.stock_menu.read_bytes())
-        subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',
-            str(args.package.resolve()/'Install.ps1'),'-CardRoot',str(card),'-Action','Install'],
-            check=True,capture_output=True)
         # Padding forces cartridge loading: otherwise mGBA identifies this
         # small stock menu as multiboot and leaves the cartridge bus unmapped.
-        original=bytearray(menu.read_bytes()).ljust(0x61000,b'\0')
+        original=bytearray(args.patched_menu.read_bytes()).ljust(0x61000,b'\0')
         def put(data,offset,halfwords):
             struct.pack_into('<'+'H'*len(halfwords),data,offset,*halfwords)
         def marker(data,offset,value):
@@ -42,7 +37,7 @@ def main():
             for byte in data[:-4]:value=((value^byte)*16777619)&0xffffffff
             struct.pack_into('<I',data,272,value)
             return data
-        cases=[(0,1,9),(0x4252,1,1),(0x4252,2,9),(0x5452,0,9),(0x5453,1,13)]
+        cases=[(0,1,9),(0x4252,1,1),(0x4252,2,9),(0x5452,0,9),(0x5453,1,13),(0,0,42)]
         for mode,action,expected in cases:
             data=original.copy()
             struct.pack_into('<H',data,0xbe,mode)
@@ -54,11 +49,23 @@ def main():
             put(data,symbols['ed_fs_file_open']-0x08000000,[0x2004,0x4770])
             marker(data,0x6010,9);marker(data,0xa7d0,13)
             # Prepare records its two arguments, then succeeds. Start records
-            # mode and parks. All native calls must resolve in relocated EWRAM.
+            # its mode and enters the REAL native mode/IGM dispatcher. Only
+            # the final hardware-dependent IGM installer is stubbed. Passing
+            # Safe mode (1) must not satisfy this test.
             put(data,0x3070,[0x4a02,0x6010,0x6051,0x2000,0x4770,0x46c0])
             struct.pack_into('<I',data,0x307c,0x0203ffb0)
-            put(data,0x3274,[0x4a01,0x6090,0x60d0,0xe7fe])
-            struct.pack_into('<I',data,0x327c,0x0203ffb0)
+            put(data,0x3274,[0x4a02,0x6090,0x4b02,0x4718])
+            struct.pack_into('<II',data,0x3280,0x0203ffb0,0x0200a345)
+            marker(data,0xa264,1)
+            if expected==42:
+                # Successful payload transfer on COLD boot. A tiny ARM marker
+                # stands in for the payload whose own CRT/UI has a separate test.
+                put(data,symbols['ed_fs_file_open']-0x08000000,[0x2000,0x4770])
+                put(data,symbols['ed_fs_file_available']-0x08000000,[0x2001,0x0200,0x4770])
+                put(data,symbols['ed_fs_file_read_fci']-0x08000000,[0x2000,0x4770])
+                put(data,symbols['ed_fs_file_close']-0x08000000,[0x2000,0x4770])
+                data=data.ljust(0x400014,b'\0')
+                struct.pack_into('<5I',data,0x400000,0xe59f0008,0xe3a0102a,0xe5801000,0xeafffffe,0x0203ffbc)
             rom=card/'bridge-test.gba';rom.write_bytes(data)
             emulator=Emulator(args.core)
             try:
@@ -69,13 +76,13 @@ def main():
                 path,prepare_mode,start_mode,mark=struct.unpack('<4I',C.string_at(memory+0x3ffb0,16))
                 assert mark==expected,(hex(mode),action,mark)
                 if expected==1:
-                    assert prepare_mode==1 and start_mode==1
+                    assert prepare_mode==1 and start_mode==0
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
                     assert C.string_at(pointer)==b'/Games/GBC/Bridge test.gbc'
                 else:assert path==0 and prepare_mode==0 and start_mode==0
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'Real patched stock CRT, relocation veneer, boot modes, warm-launch arguments, native browser fallback, untouched SST dispatch.',
+        'checks':'Patched firmware cold boot enters frontend; real stock CRT/veneer, NORMAL launch enters real native IGM dispatcher, native browser fallback and SST dispatch preserved.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
