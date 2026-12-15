@@ -16,22 +16,56 @@ Download the ZIP for your cartridge from the [v1.3 release](https://github.com/F
 
 The newer DE B / EZODE-B and EverDrive GBA Mini / X5 are not supported.
 
-1. Back up your SD card and saves.
-2. Copy the **contents of `SD_CARD`** to the root of your card, merging folders. When updating, keep your saves and `USERNAME.TXT`.
-3. Put games in `Games/GBA`, `Games/GB` and `Games/GBC`.
-4. Install the update for your cartridge:
-   - **Omega / Omega DE:** hold **R** while powering on and follow the updater. Keep the filename `ezkernel.bin` for Omega or `ezkernelnew.bin` for Omega DE.
-   - **EverDrive Pro:** select `slot-advance-pro.efu` in the original EverDrive menu and choose **Install Firmware**. From slot. advance, open **Settings → EverDrive menu** first. Keep your existing `edgba` folder and merge the supplied files into it. Copy both the EFU and `SLOTADV/FRONTEND.BIN` when updating.
+1. Extract the ZIP on your computer and back up your SD card and saves.
+2. Open the extracted **`SD_CARD`** folder. Copy everything inside it to the **top level of your SD card**, rather than copying the `SD_CARD` folder itself. The top level is the first folder you see when opening the card, such as `D:\` on Windows. Add the supplied files to any existing folders. If you are updating, keep your saves and `USERNAME.TXT`, and replace the other supplied program files.
+3. Copy your GBA games into `Games/GBA`, GB games into `Games/GB`, and GBC games into `Games/GBC` on the card. These folders are included in the download.
+4. Follow the installation steps below for your cartridge.
 
-Restart the GBA to open slot. advance. The EverDrive ZIP includes stock firmware and restore instructions in its README.
+### EZ-FLASH Omega / Omega DE
+
+1. Safely eject the card from your computer and put it back into the EZ-FLASH.
+2. Turn on the GBA while holding **R**, then follow the on-screen instructions to update the kernel. Keep the supplied filename: `ezkernel.bin` for Omega or `ezkernelnew.bin` for Omega DE.
+3. Once the update has finished, restart the GBA to open slot. advance.
+
+### EverDrive GBA Pro
+
+Keep your existing `edgba` folder on the card and add the supplied files to it. Do not delete that folder.
+
+1. Safely eject the card from your computer, put it back into the EverDrive and turn on the GBA.
+2. In the EverDrive's original file browser, open the top level of the card and select **`slot-advance-pro.efu`**. Choose **Install Firmware** and follow the on-screen instructions. If slot. advance is already installed, press **Start** and choose **EverDrive menu** to reach that file browser first.
+3. Once the update has finished, restart the GBA. It will now open slot. advance automatically.
+
+For future updates, copy all the supplied `SD_CARD` contents again before installing `slot-advance-pro.efu`. The update needs both that file and `SLOTADV/FRONTEND.BIN`. The ZIP's README also explains how to restore the original EverDrive firmware.
 
 ## Artwork
 
-Use [slot. Cart Studio](https://studio.slot-cfw.fyi/) to find labels and choose cartridge colours. Select your SD-card root, choose your artwork, then use its **slot. advance** export to write `SYSTEM/SLOT`.
+Add your games to the card before using [slot. Cart Studio](https://studio.slot-cfw.fyi/). It finds label artwork and lets you choose cartridge colours.
 
-**Fallback:** if that export is not offered, download the labels and open **Label Converter.exe**. Select your card and click **Convert labels and shells**. Keep the card connected until you have finished converting.
+### EverDrive GBA Pro
 
-Both cartridge families use the same `SYSTEM/SLOT` artwork. Copy the whole folder, including `CARTS` and `CARTS_FLAT`, and keep ROM filenames unchanged.
+Use Cart Studio to get the labels, then use the included Windows converter to prepare them for slot. advance:
+
+1. Connect your SD card to your computer and open [Cart Studio](https://studio.slot-cfw.fyi/).
+2. Select the card's top-level folder in Cart Studio. Let it scan your games, then choose the labels and cartridge colours you want.
+3. Click **Write to card** and wait for it to finish. Leave the card connected; you do not need to eject it when Cart Studio tells you to.
+4. Open **Label Converter.exe** from the extracted slot. advance download. Click **Select SD card...** and select the same top-level folder.
+5. Click **Convert labels and shells** and wait for the **Done** message. The converter creates the cartridge artwork in `SYSTEM/SLOT` on your card.
+6. Safely eject the card, put it back into the EverDrive and turn on the GBA.
+
+If Cart Studio downloads `labels.zip` instead of writing to the card, extract it and copy its **`Labels`** folder to the top level of the card before running Label Converter.
+
+### EZ-FLASH Omega / Omega DE
+
+1. Connect your SD card to your computer and open [Cart Studio](https://studio.slot-cfw.fyi/).
+2. Select the card's top-level folder. Let it scan your games, then choose the labels and cartridge colours you want.
+3. Click **Write to card** and wait for it to finish. Cart Studio recognises `ezkernel.bin` or `ezkernelnew.bin` on your card and automatically creates the artwork in `SYSTEM/SLOT`. You do not need Label Converter.
+4. Safely eject the card, put it back into the EZ-FLASH and turn on the GBA.
+
+If Cart Studio offers **Download for slot. advance** instead, download and extract the ZIP, then copy its contents to the top level of your card, adding the files to the existing folders.
+
+**Converter fallback:** if Cart Studio only supplies ordinary labels, make sure its `Labels` folder is on your card. Open **Label Converter.exe**, click **Select SD card...**, select the card's top-level folder, then click **Convert labels and shells**. Wait for **Done** before safely ejecting the card. You do not need to eject it between using Cart Studio and running the converter.
+
+Both cartridge families use the same converted artwork. To reuse it on another card, copy the whole `SYSTEM/SLOT` folder and keep the ROM filenames unchanged.
 
 ## Controls
 
@@ -44,9 +78,11 @@ Both cartridge families use the same `SYSTEM/SLOT` artwork. Copy the whole folde
 | B | Back in menus; GBA boot options on Omega's shelf |
 | Select | Toggle favourite on EverDrive Pro |
 
-By default, **Start + Select** opens the in-game menu. Hold **Select for three seconds** to return to the shelf and eject. Change the shortcuts under **Settings → In-game hotkeys**. On Omega, GBA shortcuts use Addon mode. On EverDrive Pro, they require the game's native in-game-menu support; the original EverDrive menu is retained.
+In Settings, press **Up / Down** to choose an item, **A** to open or change it, and **B** to return to the previous menu.
 
-GB/GBC borders start off. Set **Show clock** to **Off** to hide the clock. Edit the first line of `USERNAME.TXT` to show a name in the footer, up to 10 characters.
+By default, **Start + Select** opens the in-game menu. Hold **Select for three seconds** to return to the shelf with the eject animation. To change the shortcuts, open Settings and choose **In-game hotkeys**. On Omega, set **Boot mode** to **Addons** in Settings to use the GBA shortcuts; this is the default. On EverDrive Pro, the GBA shortcuts work in games supported by its original in-game menu.
+
+GB/GBC borders are disabled by default. To hide the clock, open Settings and set **Show clock** to **Off**. To add your name to the footer, open `USERNAME.TXT` at the top level of the card in a text editor, enter your name on the first line and save the file. slot. advance displays up to 10 characters. Leave the file empty if you do not want a name.
 
 **Omega:** use **Set date and time** and **Cartridge settings** for the clock and EZ-FLASH options. **EverDrive Pro:** use **EverDrive menu** for the clock and cartridge options. B on the Pro shelf does nothing; the original menu is reached through Settings.
 
