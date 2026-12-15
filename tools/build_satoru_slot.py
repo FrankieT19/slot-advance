@@ -16,6 +16,15 @@ void Slot_SatoruResume(void);
 void Slot_SatoruFadeBlack(void);
 void Slot_SatoruReturn(void) __attribute__((long_call,noreturn));''')
     edit('main.c','\tewram_canary_2 = 0xDEADBEEF;','\tewram_canary_2 = 0xDEADBEEF;\n\tSlot_SatoruInit();')
+    # Start with plain black margins, including saves made before this build.
+    # SGB palettes/colour attributes stay available; only border art is opt-in.
+    edit('sgb.s','\t.byte 1\t@autoborder','\t.byte 0\t@autoborder')
+    edit('main.c','\treadconfig();','\treadconfig();\n\tauto_border=0;g_satoru_border&=~3;')
+    edit('sgb.s','draw_sgb_border:\n','''draw_sgb_border:
+\tldrb_ r0,autoborder
+\tcmp r0,#0
+\tbxeq lr
+''')
     edit('timeout.s','''\tadr lr,line0x\t\t@return here after doing L/R + SEL/START
 
 \ttst r1,#0x204\t\t@if L or SELECT was pressed
@@ -116,7 +125,7 @@ def main():
                 raise RuntimeError('Cartridge-dependent RAM exit literal: '+hex(address))
     headroom=addresses['__sp_usr']-addresses['__bss_end__']
     if headroom<128:raise RuntimeError('Insufficient emulator stack headroom')
-    report={'release':'v1.11','modified':True,'patchset':'slot. advance Pro hotkeys / save-before-return / black fade','bytes':rom.stat().st_size,'sha256':hashlib.sha256(rom.read_bytes()).hexdigest(),'iwram_headroom_bytes':headroom,'test_shims':a.test}
+    report={'release':'v1.11','modified':True,'patchset':'slot. advance Pro hotkeys / save-before-return / black fade / borders off by default','bytes':rom.stat().st_size,'sha256':hashlib.sha256(rom.read_bytes()).hexdigest(),'iwram_headroom_bytes':headroom,'test_shims':a.test}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
     if a.install and not a.test:
         vendor=platform/'vendor/satoru';meta=json.loads((vendor/'source.json').read_text())

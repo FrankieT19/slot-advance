@@ -227,6 +227,21 @@ python tools/test_satoru_slot.py --core path/to/mgba_libretro.dll
 python tools/test_everdrive_hotkeys.py --core path/to/mgba_libretro.dll
 ~~~
 
+### Emulator border defaults
+
+The slot. build starts with auto SGB and Satoru borders off. Startup clears only
+the two Satoru border bits from the loaded configuration, preserving its menu
+design bits and the other emulator settings. The SGB border drawing routine
+honours the auto-border flag, so GB games cannot add their border just by
+sending packets. SGB palettes and colour attributes remain active, and dual
+SGB/GBC games skip the border-capture dry run. The existing emulator border
+options remain available for explicit use during a session; a new boot starts
+with black margins again. Existing battery saves do not need to be deleted.
+
+`tools/test_satoru_borders.py` runs real SGB-capable homebrew GB/GBC programs,
+checks every margin pixel, saves a border-on preference through the menu and
+checks the defaults after a full reset.
+
 ## Firmware integrity
 
 Input is the exact [official v26.1026 EFU](https://krikzz.com/pub/support/everdrive-gba/pro-series/firmware/edgba-pro-fw-v26.1026.efu).

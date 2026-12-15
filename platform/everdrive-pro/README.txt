@@ -17,6 +17,7 @@ Put games in Games/GBA, Games/GB and Games/GBC.
 Keep your existing edgba folder. A syscore folder on the SD card is not needed.
 GB/GBC use the included Satoru v1.11 build with slot. hotkeys in
 edgba/edapp/gb and edgba/edapp/gbc. Copy the edgba folder from this update too.
+Borders default to off, with black around the game.
 Keep Tilt off in the original EverDrive menu:
 upstream Pro Tilt support is not ready; slot. also disables it at GB/GBC launch.
 Artwork uses the same format as the EZ-Flash version. Copy your complete

@@ -1,6 +1,7 @@
 Satoru v1.11 by Excalica, modified locally for slot. advance by frankiet19.
 Changes: rebindable hold-return/menu controls, save-before-return, black fade,
-and EverDrive Pro native RT reboot. CPU core and save format are unchanged.
+EverDrive Pro native RT reboot, and SGB/Satoru borders off at startup.
+CPU core and save format are unchanged.
 Modifications/build integration: platform/everdrive-pro/satoru_slot.c,
 satoru_input.s and tools/build_satoru_slot.py in the slot. advance source.
 Release: https://github.com/Excalica/Satoru/releases/tag/v1.11
