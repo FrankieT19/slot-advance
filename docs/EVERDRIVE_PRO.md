@@ -171,21 +171,35 @@ ReturnKey/MenuKeys are optional validated fields in old settings snapshots.
 Launch copies a checksummed parameter block to RAM1 offset 0x61000.
 
 GBA keeps the stock IRQ patch database, NORMAL launch mode, context capture,
-cheat interpreter, SST menu and Exit Game implementation. Two native header
-hook templates call a small controller in the unused end of the native MICC
-allocation (+0x4a0); its first 0x498 capture/resume bytes and the +0x600 cheat
-area are preserved. The temporary upload buffer is IWRAM 0x030038d0..0x03003ed0,
-after the verified native data end 0x030038c8 and below the display gate flag.
-Counter/config state is in RAM1 offset 0x61020, accessed while RAM1 is mapped;
-it never borrows game SRAM or mutable game work RAM. Only VBlank IRQs advance
-the 180-frame hold, and the two-button chord has priority and a release gate.
-An SST dispatch wrapper routes a hold request to the original Exit Game handler
+cheat interpreter, SST menu and Exit Game implementation. Two 156-byte header
+hook templates call a Thumb controller in the unused end of the native MICC
+allocation (+0x498). The first 0x498 capture/resume bytes and the +0x600 cheat
+area are preserved. The templates end at the end of the original logo region;
+the title/header metadata is untouched. The temporary upload buffer is IWRAM
+0x030038d0..0x03003ed0, after verified native data end 0x030038c8 and below the
+display gate flag. Const templates live in the relocated bridge, and the
+native combo/loader table points at them with the new length.
+
+Hotkey config/state is in RAM1 offset 0x61020. State transitions use the normal
+MCU FCI write protocol; they never depend on direct CPU stores to mapped cart
+ROM. The previous test did depend on those stores, matching the hardware
+symptoms of a hold that never accumulates and a release gate that cannot clear.
+There is no per-frame FCI write. Hold start, release, menu and exit are the only
+transitions. Time comes from the SDK's latched 32-bit millisecond timer; elapsed
+3000ms is independent of IRQ frequency, with modulo wrap handled explicitly.
+A two-bit tagged state records idle, held timestamp, menu release gate or exit.
+The chord has priority. On either menu or exit, the wrapper calls the original
+capture handler, then restores bank mapping and forwards to the game's IRQ
+handler when it resumes. It also preserves r12 around the C call. Native cheats
+use their original entry when no menu/exit is requested.
+
+An SST dispatch wrapper routes an exit state to the original Exit Game handler
 at 0x0200a3d5; ordinary menu requests enter the original 0x0200a7d1 handler.
-The native RT boot continues to handle saves and the existing powered-return
-eject check. Cold boot never interprets a pending hold as a return. Games
-without native IRQ patches, or with the stock IGM disabled, cannot use GBA
-hotkeys. Configured native-browser combinations still apply to launches made
-from that browser; slot. launches use the slot. settings.
+Native RT boot handles saves and the powered-return eject check. Cold boot
+never interprets an old hold state as a return. Games without native IRQ
+patches, or with the stock IGM disabled, cannot use GBA hotkeys. Configured
+native-browser combinations still apply to launches made from that browser;
+slot. launches use the slot. settings.
 
 Satoru is built reproducibly from the pinned v1.11 source tree using
 `tools/build_satoru_slot.py`. Its input loop reuses the Omega hotkey state
@@ -193,9 +207,15 @@ machine and physical GBA VBlank clock. Hold-return and the Exit tile both
 finish the normal SRAM backup and config write, preserve raster IRQ handling
 through a black fade, then perform a native RT reboot. All bank-switching SDK
 functions, their memset dependency, and the reset routine execute from EWRAM.
-The CPU/save format is unchanged. The production build has 496 bytes between
+The CPU/save format is unchanged. The production build has 488 bytes between
 static IWRAM data and the user stack top; software fixtures check canaries,
 GB/GBC save persistence, default/rebound/disabled controls and gradual fades.
+The assembler's ordered IWRAM data sections are explicitly KEEP'ed under link
+GC: dropping .iwram.end.103 removed eight bytes and invalidated the CPU's
+constant WRAM/HRAM offsets. Builds now assert both exported addresses equal
+GLOBAL_PTR_BASE plus their CPU offsets. Regression fixtures run a real GB CPU
+WRAM heartbeat across repeated menu open/close cycles, rather than treating a
+live GBA display clock as evidence that the emulated game is still running.
 MCU/bank switching and save flushing still require physical cartridge testing.
 
 Build/test commands:

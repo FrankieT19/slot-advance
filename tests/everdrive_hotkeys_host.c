@@ -1,0 +1,57 @@
+#define SLOT_ED_IRQ_TEST 1
+#include "../platform/everdrive-pro/native_hotkey_runtime.c"
+static U values[5],keys,clock_value,timer_index,mode,packets,packet_pos,checks,failed;
+static B packet[26];
+#define CHECK(x) do{checks++;if(!(x))failed++;}while(0)
+H SlotEd_TestRead(U reg)
+{
+    if(reg==3)return (clock_value>>(timer_index++*8))&255;
+    if(reg==2)return 0xa0;
+    CHECK(0);return 0;
+}
+void SlotEd_TestWrite(U reg,H value)
+{
+    if(reg==7){mode=value;return;}
+    if(reg==3){CHECK(value==0);timer_index=0;return;}
+    CHECK(reg==0 && mode==0xad && value<=255);
+    packet[packet_pos++]=(B)value;
+    if(packet_pos==26){
+        static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0x20,0x10,0x06,0x04,4,0,0,0,0x10,0x13,0,0,0};
+        U i,v=0;for(i=0;i<22;i++)CHECK(packet[i]==expected[i]);
+        for(i=0;i<4;i++)v|=(U)packet[22+i]<<(i*8);
+        values[0]=v;packets++;packet_pos=0;
+    }
+}
+U SlotEd_TestConfig(U index){CHECK(mode==0xad && index<5);return values[index];}
+U SlotEd_TestKeys(void){return keys;}
+static U poll(U held,U time)
+{
+    U action;keys=held;clock_value=time;action=SlotEd_IrqControl(0);
+    CHECK(mode==0xae && !packet_pos);return action;
+}
+__attribute__((dllexport)) int run_tests(void)
+{
+    U key,cycle,i,start,old_packets;checks=failed=0;
+    for(key=1;key<=512;key<<=1){
+        values[0]=0;values[3]=key;values[4]=key==1?12:3;
+        for(cycle=0;cycle<4;cycle++){
+            CHECK(poll(values[4],100)==1 && values[0]==2);
+            CHECK(!poll(values[4],3200));CHECK(!poll(0,3201) && !values[0]);
+        }
+        start=0xfffffff0u;
+        CHECK(!poll(key,start));old_packets=packets;
+        for(i=0;i<200;i++)CHECK(!poll(key,start+2999));
+        CHECK(packets==old_packets); /* no writes/polls accelerate elapsed time */
+        CHECK(poll(key,start+3000)==2 && values[0]==3);
+        CHECK(!poll(0,start+3001) && !values[0]);
+        CHECK(!poll(key,10000));CHECK(!poll(0,12000));
+        CHECK(!poll(key,13000));CHECK(!poll(key,15999));CHECK(poll(key,16000)==2);
+        poll(0,16001);
+        CHECK(!poll(key,17000));CHECK(poll(values[4],20000)==1); /* chord wins */
+        poll(0,20001);
+    }
+    values[0]=0;values[3]=0;values[4]=12;
+    CHECK(!poll(4,0));CHECK(!poll(4,60000));CHECK(poll(12,60001)==1);
+    return failed;
+}
+__attribute__((dllexport)) U check_count(void){return checks;}

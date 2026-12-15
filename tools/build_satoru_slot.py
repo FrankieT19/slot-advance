@@ -83,7 +83,13 @@ def main():
         if len(fields)>1 and fields[1].startswith('.text.'):
             renames+=['--rename-section',fields[1]+'=.ewram.'+fields[1][6:]]
     run([copy,*renames,obj], 'ed-driver-relocate');objects.append(obj)
-    link=src/'gba_cart_my.ld';link.write_text(link.read_text().replace('*(.ewram)','*(.ewram .ewram.*)'),newline='\n')
+    link=src/'gba_cart_my.ld'
+    script=link.read_text().replace('*(.ewram)','*(.ewram .ewram.*)')
+    # The CPU uses constant offsets across these assembler data sections.
+    # GC cannot see those references: discarding even unused padding moves
+    # WRAM/HRAM relative to the CPU's global pointer and breaks menu resume.
+    script=script.replace('*(SORT_BY_NAME(.iwram.*))','KEEP (*(SORT_BY_NAME(.iwram.*)))')
+    link.write_text(script,newline='\n')
     for name in ['font.lz77','fontpal.bin','menuicons.bin','menuiconspal.bin','logo3d.bin','logo3dpal.bin','designs.bin']:
         symbol=name.replace('.','_');asm=work/(symbol+'.s');obj=work/(symbol+'.o')
         asm.write_text('.section .rodata\n.align 2\n.global '+symbol+'\n'+symbol+':\n.incbin "'+(src/name).as_posix()+'"\n')
@@ -95,6 +101,9 @@ def main():
     run([copy,'-O','binary',elf,rom],'copy');run([sdk/'tools/bin/gbafix.exe',rom,'-tSATORU SLOT','-cSATR'],'fix')
     symbols=subprocess.check_output([str(binary/'arm-none-eabi-nm.exe'),'-n',str(elf)],text=True);(work/'symbols.txt').write_text(symbols)
     addresses={l.split()[-1]:int(l.split()[0],16) for l in symbols.splitlines() if len(l.split())==3}
+    for exported,offset in [('XGB_RAM','xgb_ram'),('XGB_HRAM','xgb_hram')]:
+        if addresses[exported]!=addresses['GLOBAL_PTR_BASE']+addresses[offset]:
+            raise RuntimeError('Emulator fixed-offset layout mismatch: '+exported)
     for name in ['ed_init','ed_bootmod_set','ed_fci_wr','ed_wait_mcu','memset','Slot_SatoruReturn','SlotEd_ResetStock']:
         if not a.test and not 0x02000000<=addresses[name]<0x02040000:raise RuntimeError('Bank-dependent exit code: '+name)
     if not a.test:

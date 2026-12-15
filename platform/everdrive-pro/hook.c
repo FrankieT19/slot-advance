@@ -27,13 +27,15 @@ static void native_hotkeys(unsigned resume)
     memcpy(&keys,(const void*)SLOT_ED_KEYS_ADDRESS,sizeof(keys));
     if(!SlotEd_KeysValid(&keys))return;
     memcpy(microcode,(const void*)0x0200dfd4,0x600);
-    memcpy(microcode+0x4a0,slot_ed_irq_control,sizeof(slot_ed_irq_control));
-    state[0]=0;state[1]=0;state[2]=!!resume;state[3]=keys.enabled?keys.hold:0;state[4]=keys.menu;
+    memcpy(microcode+0x498,slot_ed_irq_control,sizeof(slot_ed_irq_control));
+    state[0]=resume?2:0;state[1]=0;state[2]=0;state[3]=keys.enabled?keys.hold:0;state[4]=keys.menu;
     ed_fci_wr(SLOT_ED_KEY_STATE_FCI,state,sizeof(state));
     *(unsigned*)0x0200e568=(unsigned)microcode;
-    memcpy((void*)0x0200e46c,slot_ed_irq_template,sizeof(slot_ed_irq_template));
-    memcpy((void*)0x0200e4c8,slot_ed_irq_template,sizeof(slot_ed_irq_template));
-    *(unsigned*)0x0200e4ec=0xe3a02001; /* with cheats: mov r2,#1 */
+    *(unsigned*)0x0200e56c=(unsigned)slot_ed_irq_template+0x10;
+    *(unsigned*)0x0200e570=(unsigned)slot_ed_irq_cheats_template+0x10;
+    *(unsigned*)0x0200e574=(unsigned)slot_ed_irq_template;
+    *(unsigned*)0x0200e578=(unsigned)slot_ed_irq_cheats_template;
+    *(unsigned*)0x0200e584=sizeof(slot_ed_irq_template);
 }
 
 static void boot_failure(unsigned stage,const char *text,unsigned error)
@@ -57,7 +59,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
     if(mode==BMOD_GBA_SST){
         unsigned action=0;
         ed_fci_rd(SLOT_ED_KEY_STATE_FCI,&action,sizeof(action));
-        if(action==2){
+        if(action==3){
             *(volatile unsigned*)0x03003ff0=0;SlotEd_BlackScreen();REG_IME=interrupts;
             return ((unsigned(*)(void))0x0200a3d5)(); /* native Exit Game */
         }

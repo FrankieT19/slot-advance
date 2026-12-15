@@ -74,10 +74,19 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     irq_obj=work/'native-hotkeys.o';irq_bin=work/'native-hotkeys.bin'
     run([gcc,'-mcpu=arm7tdmi','-c',platform/'native_hotkeys.s','-o',irq_obj],'native-hotkeys-build.log')
     run([binary/'arm-none-eabi-objcopy.exe','-O','binary','-j','.text',irq_obj,irq_bin],'native-hotkeys-copy.log')
-    irq=irq_bin.read_bytes()
-    if len(irq)!=0x5c+0x160:raise RuntimeError('Unexpected native hotkey allocation')
-    header='/* Generated from native_hotkeys.s. */\n'
-    for name,data in [('template',irq[:0x5c]),('control',irq[0x5c:])]:
+    template=irq_bin.read_bytes()
+    if len(template)!=0x9c:raise RuntimeError('Unexpected native IRQ header allocation')
+    runtime_obj=work/'native-hotkey-runtime.o';runtime_elf=work/'native-hotkey-runtime.elf';runtime_bin=work/'native-hotkey-runtime.bin'
+    runtime_script=work/'native-hotkey-runtime.ld'
+    runtime_script.write_text('ENTRY(SlotEd_IrqControl)\nSECTIONS { . = 0x08800498; .text : { *(.text.SlotEd_IrqControl) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.ARM.attributes) } }\n')
+    run([gcc,'-Os','-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-ffreestanding','-fno-builtin','-ffunction-sections','-c',platform/'native_hotkey_runtime.c','-o',runtime_obj],'native-runtime-build.log')
+    run([gcc,'-mcpu=arm7tdmi','-mthumb','-nostdlib','-Wl,-T,'+str(runtime_script),runtime_obj,'-o',runtime_elf],'native-runtime-link.log')
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',runtime_elf,runtime_bin],'native-runtime-copy.log')
+    runtime=runtime_bin.read_bytes()
+    if len(runtime)>0x168:raise RuntimeError('Native runtime exceeds MICC slack: '+str(len(runtime)))
+    header='/* Generated from native_hotkeys.s and native_hotkey_runtime.c. */\n'
+    cheat_template=bytearray(template);cheat_template[0x24]=1
+    for name,data in [('template',template),('cheats_template',cheat_template),('control',runtime)]:
         header+='static const unsigned char slot_ed_irq_'+name+'[] = {'+','.join(str(x) for x in data)+'};\n'
     (work/'native_hotkeys_data.h').write_text(header)
     flags+=['-I'+str(work)]

@@ -6,7 +6,7 @@ hardware return still require a cartridge; no commercial ROM is used here.
 from pathlib import Path
 import argparse,json,tempfile,hashlib
 from test_preview import Emulator
-from test_emulator import gb_rom
+from test_satoru_slot import live_rom
 ROOT=Path(__file__).resolve().parents[1]
 
 def main():
@@ -18,7 +18,7 @@ def main():
     cases=[]
     with tempfile.TemporaryDirectory(dir=ROOT/'work') as directory:
         for color in [False,True]:
-            rom=Path(directory)/('gbc.gba' if color else 'gb.gba');rom.write_bytes(app+gb_rom(color))
+            rom=Path(directory)/('gbc.gba' if color else 'gb.gba');rom.write_bytes(app+live_rom(color))
             emulator=Emulator(args.core)
             try:
                 emulator.load(rom);emulator.run(420)

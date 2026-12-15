@@ -83,7 +83,7 @@ def main():
             put(data,hook_offset('ed_fci_wr'),[0x4770])
             # Model only the MCU state read. A return request must choose the
             # stock Exit Game function rather than showing its menu.
-            put(data,hook_offset('ed_fci_rd'),[0x2002 if expected==44 else 0x2000,0x6008,0x4770])
+            put(data,hook_offset('ed_fci_rd'),[0x2003 if expected==44 else 0x2000,0x6008,0x4770])
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
             put(data,hook_offset('ed_fs_file_test'),[0x2000 if restore else 0x2004,0x4770])
             marker(data,0x6010,9);marker(data,0xa7d0,13);marker(data,0xa3d4,44)
@@ -140,10 +140,13 @@ def main():
                     assert C.c_uint.from_address(memory+0xe568).value==0x030038d0
                     assert C.string_at(emulator.iwram[0]+0x38d0,0x498)==args.stock_menu.read_bytes()[0xdfd4:0xe46c]
                     irq=(ROOT/'work/everdrive-pro/native-hotkeys.bin').read_bytes()
-                    assert C.string_at(emulator.iwram[0]+0x3d70,0x160)==irq[0x5c:]
-                    assert C.string_at(memory+0xe46c,0x5c)==irq[:0x5c]
-                    with_cheats=bytearray(irq[:0x5c]);struct.pack_into('<I',with_cheats,0x24,0xe3a02001)
-                    assert C.string_at(memory+0xe4c8,0x5c)==with_cheats
+                    control=(ROOT/'work/everdrive-pro/native-hotkey-runtime.bin').read_bytes()
+                    assert C.string_at(emulator.iwram[0]+0x3d68,len(control))==control
+                    assert C.c_uint.from_address(memory+0xe584).value==156
+                    for slot,blob in [(0xe574,irq),(0xe578,bytearray(irq))]:
+                        if slot==0xe578:blob[0x24]=1
+                        address=C.c_uint.from_address(memory+slot).value
+                        assert C.string_at(emulator.iwram[0]+address-0x03000000,len(blob))==blob
                     flags=C.c_ubyte.from_address(emulator.iwram[0]+0x37e).value
                     assert flags==(0x82 if platform else 0x92),(platform,hex(flags))
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
