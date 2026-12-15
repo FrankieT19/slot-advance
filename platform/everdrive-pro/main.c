@@ -110,6 +110,7 @@ static void Launcher_EndLaunchIndicator(void){}
 static void Slot_SetAddonOptions(unsigned theme,unsigned hold,unsigned menu)
 {(void)theme;(void)hold;(void)menu;}
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent);
+#include "emulator_files.h"
 extern void SlotEd_ResetStock(void) __attribute__((noreturn));
 #include "frontend.h"
 
@@ -167,6 +168,6 @@ int main(void)
             strcpy(slot_return_filename,name+1);slot_return_platform=mailbox.platform;slot_return_pending=1;
         }
     }
-    if(!slot_return_pending){REG_BLDCNT=0xff;REG_BLDY=16;Slot_BootSplash();Slot_FadeBlack();}
+    if(!slot_return_pending){REG_BLDCNT=0xff;REG_BLDY=16;Slot_BootSplash();}
     Slot_Run();
 }

@@ -1,0 +1,11 @@
+{
+  "project": "Satoru",
+  "release": "v1.11",
+  "source_commit": "0cd269373317a025d8bab4ad86be1ec750323a9c",
+  "asset": "satoru_v1.11_everdrive.gba",
+  "bytes": 208364,
+  "sha256": "dbd905490a554d2054a5dc4f557bcd91df759841c7be52d7e00a760e97edb856",
+  "url": "https://github.com/Excalica/Satoru/releases/download/v1.11/satoru_v1.11_everdrive.gba",
+  "modified": false,
+  "pro_constraint": "Tilt must remain off; frontend disables its runtime hardware flag for GB/GBC launches."
+}

@@ -53,6 +53,8 @@ def main():
             emulator.press(3,12)
             for _ in range(7):emulator.press(5,4) # Font row
             emulator.press(8,12)
+            assert value('slot_chunky_font')==0
+            emulator.press(8,12)
             assert value('slot_chunky_font')==1
             emulator.press(5,4);emulator.press(8,12) # Independent title option
             assert value('slot_show_titles')==1

@@ -5,10 +5,10 @@ static void SlotEd_Help(void)
 {
     static const char *const lines[]={"Left/Right: choose game","L/R or Up/Down: shelf",
         "A: play   Start: settings","Select: toggle favourite","B: EverDrive GBA options",
-        "In-game: EverDrive hotkeys","Exit Game: return to shelf"};
+        "GBA: EverDrive hotkeys","GB/GBC menu: L+Select","Exit Game: return to shelf"};
     unsigned i,armed=0;
     Slot_Background();Slot_Centred("Help",15,Slot_Ink());
-    for(i=0;i<sizeof(lines)/sizeof(*lines);i++)Slot_Text(lines[i],15,34+i*14,Slot_Ink());
+    for(i=0;i<sizeof(lines)/sizeof(*lines);i++)Slot_Text(lines[i],15,34+i*13,Slot_Ink());
     Slot_Present();
     while(1){
         VBlankIntrWait();UIAudio_Update();scanKeys();
@@ -20,14 +20,14 @@ static void SlotEd_SettingsMenu(void)
     static const char *const labels[]={"Appearance","Skeuomorphic","Animation","Wrap carousel",
                                       "UI sounds","Remember shelf","Show clock","Font","Show titles","EverDrive menu","Help","About"};
     enum { total=sizeof(labels)/sizeof(*labels) };
-    unsigned selected=0,dirty=1,armed=0;
+    unsigned selected=0,dirty=1,armed=0,original_style=slot_skeuo;
     while(1){
         unsigned down,repeat;
         if(dirty){
             const char *values[]={slot_theme==0?"Wood":slot_theme==1?"Dark":"Light",
                 slot_skeuo?"On":"Off",slot_animations?"On":"Off",slot_wrap?"On":"Off",
                 launcher_sounds_enabled?"On":"Off",slot_remember?"On":"Off",
-                slot_clock_visible?"On":"Off",slot_chunky_font?"Chunky":"DS Style",slot_show_titles?"On":"Off",">","",""};
+                slot_clock_visible?"On":"Off",slot_chunky_font?"Chunky":"Thin",slot_show_titles?"On":"Off",">","",""};
             Slot_Settings(labels,values,total,selected);Slot_Present();dirty=0;
         }
         VBlankIntrWait();UIAudio_Update();scanKeys();
@@ -35,7 +35,8 @@ static void SlotEd_SettingsMenu(void)
         down=keysDown();repeat=keysDownRepeat()|down;
         if(down&KEY_B){
             if(!Slot_SaveConfig()){Slot_Message("Settings write failed","Check card space");wait_btn();}
-            Slot_ResetCache();Slot_FillCache();Slot_ClearNav();return;
+            if(original_style!=slot_skeuo){Slot_BlankShelf();Slot_Present();Slot_ResetCache();Slot_WarmCache();}
+            Slot_ClearNav();return;
         }
         if(repeat&KEY_UP){selected=(selected+total-1)%total;dirty=1;}
         if(repeat&KEY_DOWN){selected=(selected+1)%total;dirty=1;}

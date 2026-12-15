@@ -46,9 +46,9 @@ def main():
                 struct.pack_into('<H',code,index*2,0x4800|(register<<8)|(distance//4))
                 code+=struct.pack('<I',address)
             data[offset:offset+len(code)]=code
-        def mailbox(action):
+        def mailbox(action,platform=2):
             data=bytearray(276)
-            struct.pack_into('<4I',data,0,0x50544c53,action,2,0)
+            struct.pack_into('<4I',data,0,0x50544c53,action,platform,0)
             path=b'/Games/GBC/Bridge test.gbc'
             data[16:16+len(path)]=path
             value=2166136261
@@ -56,14 +56,28 @@ def main():
             struct.pack_into('<I',data,272,value)
             return data
         cases=[(0,1,0xe003,0),(0x4252,1,1,0),(0x4252,2,9,0),(0x5452,0,0xe003,0),(0x5453,1,13,0),(0,0,42,0),(0x5452,0,42,0),(0,0,0xe007,0),(0,0,9,1),(0x5452,0,9,1),(0x4252,1,9,1),(0x4252,2,43,0)]
-        for mode,action,expected,restore in cases:
+        cases += [(0x4252,1,1,0)] # Same native launch with a GBA hardware profile.
+        for case_index,(mode,action,expected,restore) in enumerate(cases):
+            platform=0 if case_index==len(cases)-1 else 2
             data=original.copy()
             struct.pack_into('<H',data,0xbe,mode)
-            data[0x60000:0x60114]=mailbox(action)
+            data[0x60000:0x60114]=mailbox(action,platform)
             # Let native main reach its normal browser/SST boundary without
             # waiting for the absent MCU. All dispatch/CRT instructions stay real.
-            put(data,0x353c,[0x4a04,0x8811,0x4b04,0x8019,0x3250,0x8811,0x8059,0x2000,0x4770,0x46c0])
-            struct.pack_into('<II',data,0x3550,0x04000000,0x0203ff90)
+            ops=[];literals=[]
+            def init_literal(register,value):
+                literals.append((len(ops),register,value));ops.append(0)
+            init_literal(2,0x04000000);ops.append(0x8811)
+            init_literal(3,0x0203ff90);ops.extend([0x8019,0x3250,0x8811,0x8059])
+            init_literal(2,0x03000078);init_literal(1,0x03000164);ops.append(0x6011)
+            init_literal(2,0x0300037e);ops.extend([0x2192,0x7011])
+            init_literal(2,0x03000392);ops.extend([0x2101,0x7011,0x2000,0x4770])
+            if (0x353c+len(ops)*2)%4:ops.append(0x46c0)
+            init=bytearray(struct.pack('<'+'H'*len(ops),*ops))
+            for index,register,value in literals:
+                distance=0x353c+len(init)-((0x353c+index*2+4)&~3)
+                struct.pack_into('<H',init,index*2,0x4800|(register<<8)|(distance//4));init+=struct.pack('<I',value)
+            data[0x353c:0x353c+len(init)]=init
             put(data,hook_offset('ed_fci_wr'),[0x4770])
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
             put(data,hook_offset('ed_fs_file_test'),[0x2000 if restore else 0x2004,0x4770])
@@ -120,6 +134,8 @@ def main():
                     assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
                 if expected==1:
                     assert prepare_mode==1 and start_mode==0
+                    flags=C.c_ubyte.from_address(emulator.iwram[0]+0x37e).value
+                    assert flags==(0x82 if platform else 0x92),(platform,hex(flags))
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
                     assert C.string_at(pointer)==b'/Games/GBC/Bridge test.gbc'
                 else:assert path==0 and prepare_mode==0 and start_mode==0
@@ -130,7 +146,7 @@ def main():
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
+        'checks':'GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

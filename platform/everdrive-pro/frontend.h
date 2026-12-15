@@ -42,7 +42,7 @@ static char slot_library[3][MAX_path_len] EWRAM_BSS;
 static char slot_title[100] EWRAM_BSS;
 static char slot_path[300] EWRAM_BSS;
 static char slot_line[256] EWRAM_BSS;
-static unsigned slot_scan_missing=0;
+static unsigned slot_scan_missing=0,slot_initial_scan;
 static unsigned slot_count;
 static const char *slot_toast;
 static unsigned slot_toast_start;
@@ -173,10 +173,18 @@ static unsigned Slot_CacheBank(int centre,const int *wanted,unsigned count)
     }
     return bank;
 }
-static void Slot_FillCacheAround(int centre,int radius)
+static void Slot_FillCacheWindow(int centre,unsigned count)
 {
-    int wanted[5],d;unsigned i,j,count=2*radius+1;
-    for(d=-radius;d<=radius;d++)wanted[d+radius]=Slot_Normalize(centre+d);
+    int wanted[SLOT_CACHE_SLOTS];unsigned i,j;
+    if(count>SLOT_CACHE_SLOTS)count=SLOT_CACHE_SLOTS;
+    if(count>slot_count)count=slot_count;
+    for(j=0;j<count;j++){
+        int relative=j?(j&1?(int)(j+1)/2:-(int)j/2):0;
+        int first=centre-(int)(count-1)/2;
+        if(first<0)first=0;
+        if((unsigned)first>slot_count-count)first=slot_count-count;
+        wanted[j]=slot_wrap?Slot_Normalize(centre+relative):first+(int)j;
+    }
     for(j=0;j<count;j++){
         int index=wanted[j];unsigned platform;
         if(index<0 || Slot_GetCache(index))continue;
@@ -188,7 +196,13 @@ static void Slot_FillCacheAround(int centre,int radius)
         slot_cache[i].index=index;slot_cache[i].valid=1;
     }
 }
+static void Slot_FillCacheAround(int centre,int radius){Slot_FillCacheWindow(centre,2*radius+1);}
 static void Slot_FillCache(void){Slot_FillCacheAround((int)slot_index[slot_platform],2);}
+static void Slot_WarmCache(void)
+{
+    Slot_CancelArt();
+    Slot_FillCacheWindow((int)slot_index[slot_platform],slot_count<SLOT_CACHE_SLOTS?slot_count:SLOT_CACHE_SLOTS);
+}
 static void Slot_FinishArt(unsigned missing)
 {
     SlotCache *cache=&slot_cache[slot_art_bank];
@@ -261,11 +275,11 @@ static void Slot_DrawShelf(int centre_index,int progress,int drop,unsigned ticks
     if(slot_show_titles && !drop && slot_count && !slot_scan_error && !slot_warning && !slot_skipped){
         char title[41];unsigned cells=228/(slot_chunky_font?8:6);
         int top=slot_redraw_top,bottom=slot_redraw_bottom;
-        Slot_BackgroundRange(129,141);
+        Slot_BackgroundRange(128,141);
         snprintf(title,sizeof(title),"%.*s",(int)cells,slot_title);
         if(strlen(slot_title)>cells)memcpy(title+cells-3,"...",3);
-        Slot_Centred(title,129,Slot_Ink());
-        slot_redraw_top=top<129?top:129;slot_redraw_bottom=bottom>141?bottom:141;
+        Slot_Centred(title,128,Slot_Ink());
+        slot_redraw_top=top<128?top:128;slot_redraw_bottom=bottom>141?bottom:141;
     }
 
 }
@@ -331,7 +345,7 @@ static unsigned Slot_ReadConfigFile(const char *path)
     if(f_error(&gfile) || !ended || (seen&16383)!=(version<3?8191:16383)) valid=0;
     if(f_close(&gfile)!=FR_OK) valid=0;
     if(valid) {
-        slot_clock_visible=1;slot_chunky_font=0;slot_show_titles=0;
+        slot_clock_visible=1;slot_chunky_font=1;slot_show_titles=0;
         slot_index[SLOT_FAVOURITES]=0;
         for(i=0;i<SLOT_CONFIG_KEY_COUNT;i++)if(seen&(1u<<i))Slot_ConfigSet(slot_config_keys[i],pending[i]);
         if(!(seen&(1u<<SLOT_CONFIG_SHELF)))slot_last_shelf=slot_last_platform;
@@ -385,6 +399,7 @@ static unsigned Slot_ScanShelf(unsigned show_blank,unsigned skip_empty)
     FRESULT result;
     SetPSRampage(0);
     slot_count=0; slot_warning=0; slot_skipped=0; slot_scan_error=0;slot_scan_missing=0;
+    if(slot_initial_scan)show_blank=0;
     if(show_blank && !skip_empty){Slot_BlankShelf();Slot_Present();show_blank=0;}
     if(slot_platform==SLOT_FAVOURITES){
         slot_count=Slot_ScanFavourites();
@@ -418,7 +433,7 @@ static unsigned Slot_ScanShelf(unsigned show_blank,unsigned skip_empty)
         f_chdir(currentpath);
     }
     /* At rest only the selected cart and its immediate neighbours are visible. */
-    Slot_ReadTitle();Slot_FillCacheAround((int)slot_index[slot_platform],skip_empty?1:2);
+    Slot_ReadTitle();Slot_WarmCache();
     return 1;
 }
 static void Slot_Scan(void){Slot_ScanShelf(1,0);}
@@ -490,6 +505,9 @@ static void Slot_Play(void)
     slot_loading_dark=slot_theme!=2;
     Launcher_BeginLaunchScreen();
     Slot_CancelArt();
+    if(!SlotEd_EmulatorReady(Slot_GamePlatform(index))){
+        Slot_Message("GB/GBC emulator missing","Copy edgba from the update");wait_btn();return;
+    }
     slot_config_dirty=1;
     if(!Slot_SaveConfig()) {
         Launcher_EndLaunchIndicator();
@@ -592,6 +610,11 @@ static void Slot_Run(void)
     Slot_ReadUsername();Slot_ReadConfig();Slot_RefreshClock();
     if(slot_return_pending)
         slot_platform=slot_last_shelf==SLOT_FAVOURITES?SLOT_FAVOURITES:slot_return_platform;
+#ifdef __arm__
+    /* Keep the splash visible while the directory and the decoded cache warm.
+       ROM-return starts black and uses the same prepared cache before eject. */
+    slot_initial_scan=1;
+#endif
     Slot_Scan();setRepeat(10,4);
     if(slot_return_pending) {
         slot_return_pending=Slot_SelectReturnCart();
@@ -603,6 +626,10 @@ static void Slot_Run(void)
     if(!slot_count && !Slot_ChangeShelf(1) && slot_platform==SLOT_FAVOURITES){
         slot_platform=slot_last_platform;Slot_ScanShelf(0,0);
     }
+#ifdef __arm__
+    slot_initial_scan=0;
+    if(!slot_return_pending)Slot_FadeBlack();
+#endif
     if(!slot_count)Slot_Empty(slot_platform==SLOT_FAVOURITES?"Favourites":slot_library[slot_platform],slot_scan_error?"SD read error":0);
     else if(slot_return_pending){Slot_EjectReplay();ejected=1;}
     else Slot_DrawShelf(slot_index[slot_platform],0,0,0);

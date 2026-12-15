@@ -11,7 +11,7 @@
 #include "slot_assets.h"
 #ifdef SLOT_EVERDRIVE_PRO
 #include "unscii.h"
-static unsigned slot_chunky_font,slot_show_titles;
+static unsigned slot_chunky_font=1,slot_show_titles;
 #endif
 #ifdef __arm__
 #include <gba_base.h>
@@ -339,11 +339,7 @@ static void Slot_About(void)
     Slot_Centred(SLOT_DISPLAY_VERSION,41,ink);
     Slot_Centred("Art and design",59,ink);
     Slot_Centred("Brandon Kowalski / Markus",72,ink);
-#ifdef SLOT_EVERDRIVE_PRO
-    Slot_Centred("Developed by frankie",97,ink);
-#else
     Slot_Centred("GBA port by frankiet19",97,ink);
-#endif
     Slot_Centred("Built on DS Style",111,ink);
     Slot_Clock();
 }

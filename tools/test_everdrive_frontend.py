@@ -36,7 +36,7 @@ def main():
         C.windll.kernel32.FreeLibrary.argtypes=[C.c_void_p];C.windll.kernel32.FreeLibrary(handle)
         assert code==0,'Frontend host integration failed'
         report={'status':'pass','checks':checks,'failed':0,
-                'favourites_capacity':1536,'mixed_stream_frames':330,'cart_cache_entries':32,'completed_cart_fci_writes':1,'font_title_settings':'round-trip and native glyph/pixel checks','steady_stream_frames':stream_frames,'steady_visible_cache_misses':stream_misses,
+                'favourites_capacity':1536,'mixed_stream_frames':330,'cart_cache_entries':32,'startup_cache':'warm before reveal; no art IO on first eight steps either way; no splash overwrite','completed_cart_fci_writes':1,'font_title_settings':'round-trip and native glyph/pixel checks','steady_stream_frames':stream_frames,'steady_visible_cache_misses':stream_misses,
                 'streaming_checks':'32-slot cache; twenty-game holds/reversals across both styles and all systems, 24-row reads, no partial image exposure, cancel/retry, missing/malformed/failing reads; 36 endpoint image comparisons and 288 full-versus-incremental comparisons.',
                 'scope':'Actual platform/everdrive-pro/frontend.h with mocked hardware/SD IO, real converter BMPs, settings faults, streaming cache, empty/missing/error/512-entry shelves, launch delegation and menus. Does not measure physical SD latency.'}
         (ROOT/'work/everdrive-pro/frontend-validation.json').write_text(json.dumps(report,indent=2)+'\n', encoding='utf-8')

@@ -207,6 +207,7 @@ static void rtc_gettime(unsigned char *time){time[0]=0x14;time[1]=0x32;time[2]=0
 static void SlotEd_NativeMenu(void){}
 static void Slot_SetAddonOptions(unsigned a,unsigned b,unsigned c){(void)a;(void)b;(void)c;}
 static void rtc_get(unsigned char *time){memset(time,0,7);time[1]=time[2]=1;}
+#include "../platform/everdrive-pro/emulator_files.h"
 #include "../platform/everdrive-pro/frontend.h"
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 {
@@ -609,7 +610,7 @@ static void mixed_streaming_test(void)
     CHECK(f_close(&list)==FR_OK);
     slot_platform=SLOT_FAVOURITES;slot_favourite_list_valid=0;slot_index[slot_platform]=0;
     slot_skeuo=1;slot_wrap=1;slot_partial_motion=0;
-    CHECK(Slot_ScanShelf(0,1) && slot_count==24 && Slot_GetCache(23) && !Slot_GetCache(2));
+    CHECK(Slot_ScanShelf(0,1) && slot_count==24 && Slot_GetCache(23) && Slot_GetCache(2));
     for(i=0;i<24;i++){Slot_RequestArtAround(0);Slot_PumpArt();}
     CHECK(Slot_GetCache(3) && Slot_GetCache(21));
     Slot_ResumeNav(slot_count,0,1,1);slot_navigation.previous=0;
@@ -711,6 +712,30 @@ static void favourite_capacity_test(void)
     CHECK(Slot_GamePlatform(slot_count-1)==2);
     CHECK(!strcmp(Slot_GameFilename(slot_count-1),"Game 511.gbc"));
 }
+static void warm_cache_tests(void)
+{
+    uint16_t bitmap[SLOT_CACHE_PIXELS];unsigned bytes,i,reads,transfers,valid=0;char path[160],name[32];
+    slot_platform=0;slot_count=64;slot_index[0]=0;slot_skeuo=1;slot_wrap=1;
+    bytes=read_file("/SYSTEM/SLOT/CARTS/GBA/ORBIT RUNNER.bmp",(char*)bitmap,sizeof(bitmap));CHECK(bytes>54);
+    for(i=0;i<64;i++){
+        snprintf(name,sizeof(name),"Warm %02u.gba",i);Launcher_StoreFileRecord(i,name,1);
+        snprintf(path,sizeof(path),"/SYSTEM/SLOT/CARTS/GBA/Warm %02u.bmp",i);put_file(path,bitmap,bytes);
+    }
+    Slot_ResetCache();Slot_WarmCache();
+    for(i=0;i<SLOT_CACHE_SLOTS;i++)valid+=slot_cache[i].valid!=0;CHECK(valid==32);
+    reads=io_read_calls;transfers=cache_transfers;
+    for(i=0;i<=8;i++){
+        Slot_RequestArtAround(i);Slot_PumpArt();CHECK(!slot_art_active);
+        Slot_RequestArtAround(-(int)i);Slot_PumpArt();CHECK(!slot_art_active);
+    }
+    CHECK(io_read_calls==reads && cache_transfers==transfers);
+    Slot_ResetCache();slot_wrap=0;Slot_WarmCache();CHECK(Slot_GetCache(0) && Slot_GetCache(31) && !Slot_GetCache(32));
+    Slot_ResetCache();slot_count=0;slot_wrap=1;
+    /* Initial scan must not overwrite the visible splash while preparing. */
+    memset(VideoBuffer,0x55,sizeof(mock_video));slot_initial_scan=1;Slot_ScanShelf(1,0);slot_initial_scan=0;
+    for(i=0;i<240*160;i++)if(VideoBuffer[i]!=0x5555)break;CHECK(i==240*160);
+    Slot_ResetCache();slot_count=0;
+}
 static void pro_ui_tests(void)
 {
     unsigned i,x,y,changed;uint16_t before[240*160];
@@ -725,6 +750,8 @@ static void pro_ui_tests(void)
     mock_keys[9]=KEY_A;mock_keys[10]=KEY_B;Slot_SettingsMenu();
     CHECK(slot_show_titles==1 && !slot_config_dirty);
     slot_show_titles=0;CHECK(Slot_ReadConfigFile(SLOT_CONFIG));CHECK(slot_show_titles==1);
+    slot_chunky_font=0;slot_config_dirty=1;CHECK(Slot_SaveConfig());
+    slot_chunky_font=1;CHECK(Slot_ReadConfigFile(SLOT_CONFIG) && !slot_chunky_font);slot_chunky_font=1;
     /* The optional font is exactly the native Unscii bitmap. */
     memset(slot_frame,0,240*160*2);Slot_Text("A",5,5,0x1234);
     for(y=0;y<8;y++)for(x=0;x<8;x++)
@@ -737,7 +764,7 @@ static void pro_ui_tests(void)
         Slot_DrawShelf(0,0,0,0);memcpy(before,slot_frame,sizeof(before));slot_show_titles=1;
         Slot_DrawShelf(0,0,0,0);changed=0;
         for(y=0;y<160;y++)for(x=0;x<240;x++)if(before[y*240+x]!=slot_frame[y*240+x]){
-            CHECK(y>=129 && y<141);changed++;
+            CHECK(y>=128 && y<141);changed++;
         }
         CHECK(changed>10 && slot_redraw_bottom>=141);
         strcpy(slot_title,"Different title");slot_partial_motion=1;Slot_DrawShelf(0,0,0,0);
@@ -753,7 +780,18 @@ __declspec(dllexport) int main(int argc,char **argv)
     memory=VirtualAlloc((void*)SLOT_FAVOURITE_BASE,0x09000000-SLOT_FAVOURITE_BASE,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     if(memory!=(void*)SLOT_FAVOURITE_BASE){printf("Cannot map mock PSRAM\n");return 2;}
     slot_frame=(uint16_t*)pReadCache;f_mkdir("/SLOTADV");f_mkdir("/SYSTEM");f_mkdir(SLOT_DIR);
-    config_tests();image_tests();pro_ui_tests();scan_tests();favourite_tests();username_tests();refinement_tests();draw_cache_tests();mixed_draw_band_test();streaming_tests();mixed_streaming_test();eject_tests();carousel_loop_tests();favourite_capacity_test();
+    {
+        unsigned char header[192]={0};header[0xb2]=0x96;
+        CHECK(SlotEd_EmulatorReady(0) && !SlotEd_EmulatorReady(1));
+        f_mkdir("/edgba");f_mkdir("/edgba/edapp");f_mkdir("/edgba/edapp/gb");f_mkdir("/edgba/edapp/gbc");
+        put_file("/edgba/edapp/gb/app.gba",header,sizeof(header));
+        put_file("/edgba/edapp/gbc/app.gba",header,sizeof(header));
+        CHECK(SlotEd_EmulatorReady(1) && SlotEd_EmulatorReady(2));
+        put_file("/edgba/edapp/gbc/another.gba",header,sizeof(header));CHECK(SlotEd_EmulatorReady(2));
+        put_file("/edgba/edapp/gbc/app.gba","invalid",7);CHECK(!SlotEd_EmulatorReady(2));
+        put_file("/edgba/edapp/gbc/app.gba",header,sizeof(header));
+    }
+    config_tests();image_tests();pro_ui_tests();scan_tests();favourite_tests();username_tests();refinement_tests();draw_cache_tests();mixed_draw_band_test();streaming_tests();mixed_streaming_test();eject_tests();carousel_loop_tests();warm_cache_tests();favourite_capacity_test();
     printf("Frontend host integration: %u checks, %u failed\n",checks,failed);
     VirtualFree(memory,0,MEM_RELEASE);return failed?1:0;
 }

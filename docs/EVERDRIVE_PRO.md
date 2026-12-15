@@ -76,7 +76,8 @@ EverFront's reconstructed launch/save/IGM implementation was not copied.
 
 On a reported game return, a matching active ROM path allows the eject replay.
 Cold boot does not eject. Physical return behaviour, including GB/GBC paths,
-still needs testing. GB/GBC use the user's installed EverDrive emulators.
+still needs testing. GB/GBC use the ordinary native EverDrive EDAPP loader and the bundled
+unmodified Satoru v1.11 EverDrive build (released 15 December 2026).
 
 The Pro-specific frontend (`platform/everdrive-pro/frontend.h`) now carries
 forward the earlier local Omega favourites implementation without altering
@@ -88,7 +89,10 @@ The existing favourites file format and Omega artwork trees remain compatible.
 
 Artwork streaming now assembles a complete decoded cart in dedicated EWRAM,
 then writes it once to PSRAM (instead of 71/112 row transactions). A 32-entry
-cache retains distant images; nine neighbours are prefetched and navigation
+cache is filled before browsing starts, while the splash remains in VRAM;
+shelf changes warm the same window behind the blank shelf. Ordinary settings
+changes retain it; a changed cartridge style rebuilds it. Nine neighbours
+continue to be prefetched as needed, and navigation
 continues on its unchanged VBlank input/spring schedule. Incomplete images
 are never exposed. Favourites records are batched in 64-entry transfers. All
 FCI transfers remain below the SDK's 16-bit acknowledged-transfer length.
@@ -110,15 +114,51 @@ setter and enters the native browser. The bridge never opens it for writing,
 deletes it, installs it, or changes native SST dispatch. recovery.efu remains
 the cartridge boot ROM's separate automatic recovery mechanism.
 
-Optional Font and Show titles settings persist independently, with DS Style
-and hidden titles as backward-compatible defaults. Chunky is the exact 8x8
+Optional Font and Show titles settings persist independently, with Chunky as the default
+and hidden titles. Existing explicit font selections are retained. Chunky is the exact 8x8
 Unscii 8 ASCII subset used by EverFront, credited to viznut (public domain /
 CC0); upstream: https://github.com/viznut/unscii. This is not a synthetic bold
 or a font extracted from proprietary firmware. Text alignment, clock, footer
 username and toast widths account for 6/8-pixel advances. Long titles truncate
 within the screen and the title band is repainted during partial carousel
-updates. Printed label artwork keeps its existing pixels. About credits the
-port as "Developed by frankie".
+updates. Printed label artwork keeps its existing pixels. The restored About page credits the original art, GBA port by frankiet19,
+and DS Style framework. The caption was moved up one pixel; font choices are
+now named Thin and Chunky.
+
+## GB/GBC emulator setup
+
+The previous local ZIP shipped no emulator, relying on pre-existing EDAPP
+files. The package now supplies the unmodified upstream Satoru v1.11 EverDrive
+binary as edgba/edapp/{gb,gbc}/app.gba, with native INC_MODE=1, EXE_MODE=1,
+BRM_TYPE=SRAM configuration. app.gba also wins the stock menu's multiple-GBA
+selection rule. A post-insertion check accepts the folder's sole .gba or
+app.gba when several exist, checks the GBA header, and reports a missing
+emulator rather than rebooting into a raw GB ROM.
+
+Research: the official Pro manual documents the extension-based EDAPP folders.
+Jagoomba is a common community recommendation; ExJagoomba's old release URL
+is gone. Satoru is its active successor, with v1.11 released 15 December 2026 and an
+EverDrive build. Its pinned source/asset/sha256 are in vendor/satoru/source.json.
+No Omega emulator binary, controls patch, or reset code is used.
+
+Upstream still warns that Pro Tilt can corrupt saves. After successful native
+PrepareRom for GB/GBC, the bridge validates the pinned native GameInfo pointer
+at IWRAM 0x03000078 and EDAPP marker at +0x22e, then clears physical Tilt
+(bit 4 of GameInfo +0x21a) before normal native start. All other hardware bits,
+including SRAM type and RTC, are preserved, and GBA profiles are unchanged.
+Native launch errors now show a recoverable error instead of being hidden by
+the normal black transition. Firmware/model/save/RTC behaviour still needs
+physical testing. The native GBA in-game-menu dispatch is retained; Satoru's
+own menu uses L+Select.
+
+The exact upstream release binary boots the self-authored MBC1 battery GB and
+GBC fixture ROMs through ordinary appended-ROM layout in mGBA: actual emulated
+CPU checkerboard output and Satoru menu opening are checked. The native bridge
+test verifies the EDAPP context and Tilt bit separately with MCU calls mocked.
+Neither check proves physical save/clock/return correctness.
+
+Sources: https://github.com/Excalica/Satoru/releases/tag/v1.11 and
+https://krikzz.com/pub/support/everdrive-gba/pro-series/ed-gba-pro-manual.pdf.
 
 ## Firmware integrity
 
@@ -179,6 +219,7 @@ python tools/test_everdrive_bridge.py --stock-menu path/to/original/menu.dat --c
 python tools/test_everdrive_payload.py --core path/to/mgba_libretro.dll
 python tools/test_everdrive_filesystem.py --tcc path/to/tcc
 python tools/test_everdrive_frontend.py --tcc path/to/tcc
+python tools/test_satoru.py --core path/to/mgba_libretro.dll
 ~~~
 
 Tests cover EFU round-trip/corruption checks, exact non-menu preservation,

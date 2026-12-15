@@ -136,6 +136,17 @@ SECTIONS {
     (output/'SD_CARD/USERNAME.TXT').write_bytes(b'')
     for name in ['GBA','GB','GBC']:(output/'SD_CARD/Games'/name).mkdir(parents=True,exist_ok=True)
     (output/'SD_CARD/SYSTEM/SLOT').mkdir(parents=True,exist_ok=True)
+    emulator=platform/'vendor/satoru'
+    emulator_meta=json.loads((emulator/'source.json').read_text())
+    if hashlib.sha256((emulator/'app.gba').read_bytes()).hexdigest()!=emulator_meta['sha256']:
+        raise RuntimeError('Bundled Satoru release checksum mismatch')
+    apps=output/'SD_CARD/edgba/edapp'
+    for extension in ['gb','gbc']:
+        folder=apps/extension;folder.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(emulator/'app.gba',folder/'app.gba')
+        (folder/'config.txt').write_text('INC_MODE=1\nEXE_MODE=1\nBRM_TYPE=SRAM\n',newline='\n')
+    shutil.copy2(emulator/'LICENSE.txt',apps/'SATORU-LICENSE.txt')
+    shutil.copy2(emulator/'NOTICE.txt',apps/'SATORU-NOTICE.txt')
     if args.converter:shutil.copy2(args.converter,output/'Label Converter.exe')
     for source in [platform/'README.txt']:
         shutil.copy2(source,output/source.name)
@@ -144,7 +155,7 @@ SECTIONS {
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
             'native_start_mode':0,'native_ingame_menu':'Unmodified native SST path and NORMAL launch mode',
             'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':False,
-            'native_display_gate':True,
+            'native_display_gate':True,'gb_gbc_emulator':emulator_meta,
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',
             'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')

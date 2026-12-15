@@ -15,7 +15,10 @@ For EverDrive GBA Pro only; based on official firmware v26.1026.
 
 Put games in Games/GBA, Games/GB and Games/GBC.
 Keep your existing edgba folder. A syscore folder on the SD card is not needed.
-GB/GBC use the emulators in edgba/edapp/gb and edgba/edapp/gbc.
+GB/GBC use the included unmodified Satoru v1.11 EverDrive build in
+edgba/edapp/gb and edgba/edapp/gbc. Copy the edgba folder from this update too.
+Satoru's menu is L+Select. Keep Tilt off in the original EverDrive menu:
+upstream Pro Tilt support is not ready; slot. also disables it at GB/GBC launch.
 Artwork uses the same format as the EZ-Flash version. Copy your complete
 SYSTEM/SLOT folder, including CARTS and CARTS_FLAT; LABELS alone is not enough.
 Keep ROM filenames unchanged so they match the artwork. The included Label
@@ -25,7 +28,8 @@ Left/Right chooses a game. L/R changes shelf. A plays. Start opens Settings.
 Select adds/removes a favourite. Favourites from all three systems share an
 alphabetical shelf, shown when nonempty. Your last shelf is remembered.
 Settings includes the original EverDrive menu for cartridge settings/clock,
-plus optional Chunky (Unscii 8) font and game titles below the cartridges.
+plus Thin/Chunky font and game titles below the cartridges. Chunky is the
+default; an existing saved font choice is kept.
 The default EverDrive in-game menu is retained, with its configured hotkey
 (L+R by default). The original loader handles saves, patches and game options.
 Omega's Hold Select shortcut and custom in-game menu are not used here.
@@ -44,10 +48,13 @@ Remove recovery.efu after recovery completes.
 
 Credits
 Art/design by Brandon Kowalski and Markus.
-Developed by frankie, built on slot. advance/DS Style.
+GBA port by frankiet19, built on DS Style.
 Optional Unscii 8 font by viznut, public domain; also used by EverFront.
 EverDrive hardware library by Igor Golubovskiy (Krikzz), MIT licence.
 Firmware-access research informed by EverFront by Nelynes.
+GB/GBC emulator: Satoru by Excalica and its credited Goomba-family authors.
+Release/source: https://github.com/Excalica/Satoru/releases/tag/v1.11
+Its licences/permissions are retained in edgba/edapp/SATORU-*.txt.
 Only the menu entry in the firmware package is modified; all other firmware
 components, including MCU and FPGA images, match the official package.
 
