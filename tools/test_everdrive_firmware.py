@@ -9,7 +9,7 @@ def main():
     parser.add_argument('--original',type=Path,required=True)
     parser.add_argument('--package',type=Path,required=True)
     args=parser.parse_args();work=ROOT/'work/everdrive-pro'
-    original=args.original.read_bytes();custom=(args.package/'SD_CARD/slot-advance-pro-test.efu').read_bytes()
+    original=args.original.read_bytes();custom=(args.package/'SD_CARD/slot-advance-pro.efu').read_bytes()
     header,stock=unpack_efu(original);_,changed=unpack_efu(custom)
     assert pack_efu(header,stock)==original
     profile=json.loads((work/'runtime-profile.json').read_text())

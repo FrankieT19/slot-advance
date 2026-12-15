@@ -1,85 +1,51 @@
-slot. advance - EverDrive GBA Pro local test
+slot. advance v1.3 - EverDrive GBA Pro
 
-Replace BOTH the EFU and SLOTADV/FRONTEND.BIN with this build's files.
-Normal startup and return screens stay black until the slot transition.
-At an actual frontend loading error, B restarts the original EverDrive menu.
+INSTALL
+1. Back up your SD card and saves.
+2. Copy the contents of SD_CARD to the root of your card, merging folders.
+3. Put games in Games/GBA, Games/GB and Games/GBC.
+4. Open Settings > EverDrive menu, select slot-advance-pro.efu and choose
+   Install Firmware. On a stock cartridge, select the EFU in its normal menu.
+5. Restart the GBA. slot. advance is now the default menu.
+Keep your existing edgba folder and merge the supplied files into it.
+Copy both the EFU and SLOTADV/FRONTEND.BIN when updating.
+When updating, keep your existing saves and USERNAME.TXT.
 
-This installs slot. advance as the default power-on menu.
-For EverDrive GBA Pro only; based on official firmware v26.1026.
+ARTWORK
+Use slot. Cart Studio to find labels and choose cartridge colours:
+https://studio.slot-cfw.fyi/
+Use its slot. advance export to put the artwork in SYSTEM/SLOT.
+If that export is not available, download the labels and use the included
+Label Converter.exe: select your card, then Convert labels and shells.
+Keep the card connected until you have finished converting.
+Artwork and ROM folders are shared by all three cartridge versions.
 
-1. Back up your saves. Copy the contents of SD_CARD to the SD-card root.
-   Keep your existing USERNAME.TXT if you have already set a name.
-2. In the EverDrive menu, select slot-advance-pro-test.efu, choose
-   Install Firmware and follow the prompts.
-3. After restarting, the cartridge should open slot. advance directly.
+YOUR NAME
+Edit USERNAME.TXT on the card. Its first line displays up to 10 characters.
+Leave it empty for a blank footer.
 
-Put games in Games/GBA, Games/GB and Games/GBC.
-Keep your existing edgba folder. A syscore folder on the SD card is not needed.
-GB/GBC use the included Satoru v1.11 build with slot. hotkeys in
-edgba/edapp/gb and edgba/edapp/gbc. Copy the edgba folder from this update too.
-Borders default to off, with black around the game.
-Keep Tilt off in the original EverDrive menu:
-upstream Pro Tilt support is not ready; slot. also disables it at GB/GBC launch.
-Artwork uses the same format as the EZ-Flash version. Copy your complete
-SYSTEM/SLOT folder, including CARTS and CARTS_FLAT; LABELS alone is not enough.
-Keep ROM filenames unchanged so they match the artwork. The included Label
-Converter can prepare artwork from Cart Studio labels.
+CONTROLS
+Left/Right: choose a game; hold to scroll. L/R: change shelf.
+A: play. Start: settings. Settings > Help lists the controls.
+Start+Select opens the in-game menu. Hold Select for 3 seconds to return
+and eject. Change the shortcuts in Settings > In-game hotkeys.
+Show clock can be turned off in Settings. GB/GBC borders start off.
+Set the clock and cartridge options through Settings > EverDrive menu.
+Select toggles a favourite. Font and Show titles are also in Settings.
+B goes back in menus; it has no action on the shelf.
+GBA in-game shortcuts need native EverDrive in-game-menu support for that ROM.
 
-Left/Right chooses a game. L/R changes shelf. A plays. Start opens Settings.
-Select adds/removes a favourite. Favourites from all three systems share an
-alphabetical shelf, shown when nonempty. Your last shelf is remembered.
-Settings includes the original EverDrive menu for cartridge settings/clock,
-plus Thin/Chunky font and game titles below the cartridges. Chunky is the
-default; an existing saved font choice is kept.
-Hold Select for 3 seconds to save/return and eject. Start+Select opens the
-in-game menu: the stock EverDrive menu for GBA, Satoru's menu for GB/GBC.
-Change either shortcut in Settings > In-game hotkeys (A or Left/Right).
-Settings save immediately. Hold-to-return can also be disabled.
-GBA shortcuts require the stock EverDrive in-game-menu support for that ROM;
-games without its IRQ patches cannot use either shortcut.
-The original EverDrive loader still handles GBA saves, patches and game options.
+MOVING BETWEEN CARTRIDGES
+Saves stay in edgba/gamedata, in the EverDrive native format.
+Save transfers are manual. Keep the native save folders; copying ROMs and
+artwork alone does not transfer progress. Instructions:
+https://github.com/FrankieT19/slot-advance/blob/main/docs/MOVING_CARDS.md
 
-This is a local experimental firmware build. Software/emulator checks pass;
-physical installation, saving and return/eject transitions still need testing.
+RESTORE
+To return to stock firmware, copy RESTORE/edgba-pro-fw-v26.1026.efu to the
+card root as restore.efu. Restart, select it in the original EverDrive menu
+and choose Install Firmware. If the menu cannot boot, use recovery.efu as
+the filename instead, then start the cartridge. Remove the recovery file
+afterwards. Based on official Pro firmware v26.1026.
 
-Restore
-Copy RESTORE/edgba-pro-fw-v26.1026.efu to the SD-card root as restore.efu.
-Its presence opens the original EverDrive menu at startup. Select restore.efu
-and choose Install Firmware to restore stock firmware. We never install it
-automatically. Remove restore.efu to boot slot. again if you did not restore.
-If the menu cannot boot, copy that official file to the SD-card root as
-recovery.efu and boot the cartridge to use its normal recovery process.
-Remove recovery.efu after recovery completes.
-
-Credits
-Art/design by Brandon Kowalski and Markus.
-GBA port by frankiet19, built on DS Style.
-Optional Unscii 8 font by viznut, public domain; also used by EverFront.
-EverDrive hardware library by Igor Golubovskiy (Krikzz), MIT licence.
-Firmware-access research informed by EverFront by Nelynes.
-GB/GBC emulator: Satoru by Excalica and its credited Goomba-family authors.
-Release/source: https://github.com/Excalica/Satoru/releases/tag/v1.11
-Its licences/permissions are retained in edgba/edapp/SATORU-*.txt.
-Only the menu entry in the firmware package is modified; all other firmware
-components, including MCU and FPGA images, match the official package.
-
-EverDrive SDK licence:
-Copyright (c) 2026 krikzz
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Source, credits and licences: https://github.com/FrankieT19/slot-advance

@@ -149,7 +149,7 @@ SECTIONS {
     card=output/'SD_CARD/SLOTADV'
     card.mkdir(parents=True,exist_ok=True)
     shutil.copy2(rom,card/'FRONTEND.BIN')
-    (output/'SD_CARD/slot-advance-pro-test.efu').write_bytes(firmware)
+    (output/'SD_CARD/slot-advance-pro.efu').write_bytes(firmware)
     restore=output/'RESTORE';restore.mkdir(exist_ok=True)
     (restore/'edgba-pro-fw-v26.1026.efu').write_bytes(original)
     (output/'SD_CARD/USERNAME.TXT').write_bytes(b'')
@@ -167,8 +167,10 @@ SECTIONS {
     shutil.copy2(emulator/'LICENSE.txt',apps/'SATORU-LICENSE.txt')
     shutil.copy2(emulator/'NOTICE.txt',apps/'SATORU-NOTICE.txt')
     if args.converter:shutil.copy2(args.converter,output/'Label Converter.exe')
-    for source in [platform/'README.txt']:
-        shutil.copy2(source,output/source.name)
+    from release_guides import guide
+    version=re.search(r'SLOT_DISPLAY_VERSION "([^"]+)"',(ROOT/'common/slot_version.h').read_text()).group(1)
+    (output/'README.txt').write_text(guide('everdrive-pro',version),encoding='utf-8',newline='\n')
+    shutil.copy2(platform/'vendor/LICENSE',card/'LICENSE.txt')
     (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',

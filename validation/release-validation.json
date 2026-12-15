@@ -3,7 +3,7 @@
   "packages": [
     {
       "model": "omega",
-      "file": "slot-advance-v1.2.4-omega.zip",
+      "file": "slot-advance-v1.3-omega.zip",
       "converter_included": true,
       "empty_username_included": true,
       "files": 4,
@@ -11,11 +11,19 @@
     },
     {
       "model": "omega-de",
-      "file": "slot-advance-v1.2.4-omega-de.zip",
+      "file": "slot-advance-v1.3-omega-de.zip",
       "converter_included": true,
       "empty_username_included": true,
       "files": 4,
       "zip_integrity": "pass"
+    },
+    {
+      "model": "everdrive-pro",
+      "file": "slot-advance-v1.3-everdrive-pro.zip",
+      "converter_included": true,
+      "empty_username_included": true,
+      "zip_integrity": "pass",
+      "firmware_sha256": "8a9ceeeb3fa48c862f2d83b7889371798395fccfdb95105ebfb4b46be34432ba"
     }
   ]
 }

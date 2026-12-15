@@ -4,7 +4,7 @@ static void Slot_ShowAbout(void);
 static void SlotEd_Help(void)
 {
     static const char *const lines[]={"Left/Right: choose game","L/R or Up/Down: shelf",
-        "A: play   Start: settings","Select: toggle favourite","B: EverDrive GBA options",
+        "A: play   Start: settings","Select: toggle favourite","B: back in menus",
         0,0};
     char hold[40],menu[40];unsigned first=slot_menu_keys&-slot_menu_keys;
     snprintf(hold,sizeof(hold),"Hold %s 3s: return",Slot_KeyName(slot_return_key));

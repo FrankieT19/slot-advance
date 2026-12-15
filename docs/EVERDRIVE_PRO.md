@@ -1,7 +1,7 @@
-# EverDrive GBA Pro local firmware port
+# EverDrive GBA Pro implementation
 
 Updated 15 December 2026. Based on published slot. advance v1.2.4,
-commit a2a2fe9e0e620d07313c6212934198cb0b4fefdb. Nothing published.
+commit a2a2fe9e0e620d07313c6212934198cb0b4fefdb. Prepared for the v1.3 release.
 
 ## Research and correction
 
@@ -17,7 +17,7 @@ file. The supplied card layout (edapp, gamedata, sysdata, themes) is consistent
 with firmware core files being accessed through the cartridge's efu: interface.
 Creating an SD syscore directory is not the solution.
 
-The final target is a default power-on frontend with the native in-game menu.
+This is a default power-on frontend with the native in-game menu.
 The package therefore contains a custom EFU update, not a manually launched
 frontend or Mode-A setup. The standalone bootstrap experiment is not shipped.
 

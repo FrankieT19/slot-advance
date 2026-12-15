@@ -85,3 +85,20 @@ The reset test separately executes the production reset assembly, BIOS calls and
 The raster regression starts exit at scanline 80 with HBlank DMA running. It reproduced alternating black/white rows when the old fade disabled IRQs. The new path keeps normal VBlank/VCount display handling active until fully black, then stops DMA and resets. Reports include intermediate menu brightness and striped-frame counts.
 
 Use local Git for source commits and pushes, and GitHub CLI (`gh release upload` / `gh release edit`) for releases. Browser-editor uploads are unnecessary.
+
+## EverDrive Pro and the three release ZIPs
+
+The Pro build uses the pinned official v26.1026 EFU and the bundled modified
+Satoru binary. [Pro implementation and checks](EVERDRIVE_PRO.md) documents the
+source build for that emulator and the native firmware bridge.
+
+```powershell
+python tools/build.py --target all
+python tools/build_everdrive.py --firmware path/to/edgba-pro-fw-v26.1026.efu --converter path/to/Label-Converter.exe --output-dir work/pro-release
+python tools/test_everdrive_firmware.py --original path/to/edgba-pro-fw-v26.1026.efu --package work/pro-release
+python tools/package.py --output-dir dist --everdrive-dir work/pro-release
+```
+
+All three ZIPs use the same version and `tools/release_guides.py` for their
+installation text. Publish them as separate assets on one release. The local
+release audit is in [the cartridge comparison](CARTRIDGE_PARITY.md).

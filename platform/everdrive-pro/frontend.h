@@ -662,9 +662,6 @@ static void Slot_Run(void)
         } else if(down&KEY_START) {
             slot_toast=0;
             Slot_CancelArt();Slot_ClearNav();Slot_SettingsMenu();modal=1;
-        } else if((down&KEY_B) && slot_count && Slot_GamePlatform(slot_index[slot_platform])==0) {
-            slot_toast=0;
-            Slot_CancelArt();Slot_ClearNav();SlotEd_NativeMenu();modal=1;
         } else if(down&KEY_A) {slot_toast=0;Slot_Play();modal=1;}
         else if((down&KEY_SELECT) && slot_count){modal=Slot_FavouriteKey();redraw=1;}
         if(modal){Slot_ReadTitle();Slot_ResumeNav(slot_count,slot_index[slot_platform],slot_wrap,slot_animations);nav_index=slot_index[slot_platform];pose=0;redraw=1;}

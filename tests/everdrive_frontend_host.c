@@ -204,7 +204,8 @@ static void Sort_file(unsigned count) { qsort(pFilename_buffer,count,sizeof(FM_F
 static void rtc_enable(void){}
 static void rtc_disenable(void){}
 static void rtc_gettime(unsigned char *time){time[0]=0x14;time[1]=0x32;time[2]=0;}
-static void SlotEd_NativeMenu(void){}
+static unsigned native_menu_calls;
+static void SlotEd_NativeMenu(void){native_menu_calls++;}
 static void Slot_SetAddonOptions(unsigned a,unsigned b,unsigned c){(void)a;(void)b;(void)c;}
 static void rtc_get(unsigned char *time){memset(time,0,7);time[1]=time[2]=1;}
 #include "../platform/everdrive-pro/emulator_files.h"
@@ -222,7 +223,7 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 static void mock_carousel_key(void)
 {
     if(++loop_calls>250)longjmp(loop_exit,1);
-    mock_key=loop_calls==115 || loop_calls==119?KEY_RIGHT:0;
+    mock_key=loop_calls==115 || loop_calls==119?KEY_RIGHT:loop_calls==117?KEY_B:0;
     SlotNav_Tick(&slot_navigation,mock_key,loop_calls*17);
 }
 static unsigned checks,failed;
@@ -667,10 +668,12 @@ static void eject_tests(void)
 __declspec(dllexport) unsigned Slot_HostStreamFrames(void){return stream_steady_frames;}
 static void carousel_loop_tests(void)
 {
-    slot_config_dirty=1;io_write_calls=0;loop_calls=0;loop_active=1;
+    slot_platform=slot_last_platform=slot_last_shelf=0;slot_remember=1;
+    slot_config_dirty=1;CHECK(Slot_SaveConfig());
+    slot_config_dirty=1;io_write_calls=0;loop_calls=0;loop_active=1;native_menu_calls=0;
     if(!setjmp(loop_exit))Slot_Run();
     loop_active=0;Slot_CancelArt();
-    CHECK(loop_calls==251);CHECK(slot_navigation.steps==2);
+    CHECK(loop_calls==251);CHECK(slot_platform==0 && slot_count);CHECK(slot_navigation.steps==2);CHECK(!native_menu_calls);
     CHECK(io_write_calls==0);CHECK(slot_config_dirty);
     CHECK(slot_navigation.enabled);
     {
@@ -762,6 +765,10 @@ static void pro_ui_tests(void)
     gl_reset_on=1;slot_return_key=4;slot_menu_keys=12;
     CHECK(Slot_ReadConfigFile(SLOT_CONFIG));CHECK(!gl_reset_on && slot_return_key==8 && slot_menu_keys==24);
     gl_reset_on=1;slot_return_key=4;slot_menu_keys=12;slot_config_dirty=1;CHECK(Slot_SaveConfig());
+    memset(mock_keys,0,sizeof(mock_keys));mock_event=0;native_menu_calls=0;
+    for(i=1;i<=10;i++)mock_keys[i]=KEY_DOWN;
+    mock_keys[11]=KEY_A;mock_keys[12]=KEY_B;Slot_SettingsMenu();
+    CHECK(native_menu_calls==1); /* Still reachable through its Settings link. */
     /* The optional font is exactly the native Unscii bitmap. */
     memset(slot_frame,0,240*160*2);Slot_Text("A",5,5,0x1234);
     for(y=0;y<8;y++)for(x=0;x<8;x++)

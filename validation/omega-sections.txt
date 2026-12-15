@@ -30,15 +30,15 @@ section                size        addr
 .pad                      8    33804336
 .comment                 59           0
 .debug_aranges         4296           0
-.debug_info          241346           0
+.debug_info          241495           0
 .debug_abbrev         14784           0
-.debug_line          133792           0
+.debug_line          133653           0
 .debug_frame          12636           0
-.debug_str            42345           0
+.debug_str            42252           0
 .ARM.attributes          44           0
-.debug_loclists       96516           0
-.debug_rnglists        7921           0
-.debug_line_str         819           0
-Total               2562450
+.debug_loclists       96569           0
+.debug_rnglists        7951           0
+.debug_line_str         801           0
+Total               2562432
 
 

@@ -5,7 +5,7 @@
     "bytes": 1755780,
     "budget_bytes": 2097152,
     "headroom_bytes": 341372,
-    "sha256": "e65d2d241aa3765c4519873e080da35bd8f54e95b9cf2aa9166f7d50a5fbd31b",
+    "sha256": "b2cb5f920fd20da8f971e664558ef5c5dcbba950115983d089dfc08972d27243",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,
@@ -21,7 +21,7 @@
     "bytes": 1756804,
     "budget_bytes": 2097152,
     "headroom_bytes": 340348,
-    "sha256": "1c7c99df3bc38ff4e4a903365914c62bbc0532173c0a7249825a8a3b5dff27db",
+    "sha256": "0dfc88e8f566e76e63fad30bb3c1e82727be9b3fbeb66c9cb8dae88d656b0cc6",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,

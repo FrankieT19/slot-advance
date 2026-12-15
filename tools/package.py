@@ -1,51 +1,24 @@
-"""Build the two minimal installation ZIPs from verified binaries."""
+"""Build separate cartridge installation ZIPs from verified binaries."""
 from pathlib import Path
 import hashlib,json,zipfile,re,argparse
 ROOT=Path(__file__).resolve().parents[1]
 DIST=ROOT/'dist'
 VERSION=re.search(r'SLOT_DISPLAY_VERSION \"([^\"]+)\"',(ROOT/'common/slot_version.h').read_text()).group(1)
 
+from release_guides import guide as cartridge_guide
+
 def guide(model):
-    return f"""slot. advance {VERSION} - {model}
+    target='omega' if model=='Original EZ-FLASH Omega' else 'omega-de'
+    return cartridge_guide(target,VERSION)
 
-INSTALL
-1. Back up your SD card and saves.
-2. Copy the contents of SD_CARD to your SD-card root.
-3. Put games in Games/GBA, Games/GB and Games/GBC.
-4. Hold R while powering on and follow the kernel updater.
-Updating? Keep your existing saves and USERNAME.TXT.
-
-ARTWORK
-Scrape labels and choose cartridge colours with slot. Cart Studio:
-https://studio.slot-cfw.fyi/
-You can leave the SD card connected, even when Cart Studio says to eject it.
-Then run Label Converter.exe on your PC, select your SD card and convert.
-
-YOUR NAME
-Edit USERNAME.TXT on the card. The first line displays up to 10 characters.
-Leave it empty for a blank footer.
-
-CONTROLS
-Left/Right: choose game. L/R: change system. A: play. Start: settings.
-Open Settings > Help for all controls and GBA Addon shortcuts.
-Set Show clock to Off in Settings to hide the footer clock.
-Use Settings > Set date and time to set the cartridge clock.
-Cartridge settings includes in-game RTC, save backups, boot intro and patch
-engine. Omega DE also has Mode B and LED settings.
-By default, hold Select for 3 seconds to return and eject from GBA Addon and
-GB/GBC games. Start+Select opens the in-game menu. Change both shortcuts in
-Settings > In-game hotkeys.
-GBA Addon and GB/GBC fade through black when returning.
-GB/GBC run without SGB borders.
-
-Source, credits and licences: https://github.com/FrankieT19/slot-advance
-"""
 
 def main():
     global DIST
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir',type=Path,default=DIST)
-    DIST=parser.parse_args().output_dir.resolve()
+    parser.add_argument('--everdrive-dir',type=Path,help='Verified Pro build folder to include as a third ZIP')
+    args=parser.parse_args()
+    DIST=args.output_dir.resolve()
     DIST.mkdir(parents=True,exist_ok=True)
     builds=json.loads((ROOT/'build-report.json').read_text(encoding='utf-8'))
     app=json.loads((ROOT/'app/build.json').read_text(encoding='utf-8'))
@@ -73,6 +46,27 @@ def main():
             assert z.read('Label Converter.exe')==converter
             assert z.read('SD_CARD/'+build['file'])==kernel
         packages.append({'model':build['target'],'file':archive.name,'converter_included':True,'empty_username_included':True,'files':4,'zip_integrity':'pass'})
+        print(archive.name,archive.stat().st_size)
+    if args.everdrive_dir:
+        folder=args.everdrive_dir.resolve()
+        firmware=json.loads((ROOT/'work/everdrive-pro/firmware-validation.json').read_text())
+        pro_firmware=(folder/'SD_CARD/slot-advance-pro.efu').read_bytes()
+        assert firmware['status']=='pass' and hashlib.sha256(pro_firmware).hexdigest()==firmware['custom_sha256']
+        assert (folder/'SD_CARD/USERNAME.TXT').read_bytes()==b''
+        assert (folder/'Label Converter.exe').read_bytes()==converter
+        assert (folder/'README.txt').read_text(encoding='utf-8')==cartridge_guide('everdrive-pro',VERSION)
+        archive=DIST/('slot-advance-'+VERSION+'-everdrive-pro.zip')
+        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+            for file in sorted(folder.rglob('*')):
+                if file.is_file():z.write(file,file.relative_to(folder).as_posix())
+            for name in ['GBA','GB','GBC']:z.writestr('SD_CARD/Games/'+name+'/',b'')
+            z.writestr('SD_CARD/SYSTEM/SLOT/',b'')
+        with zipfile.ZipFile(archive) as z:
+            assert z.testzip() is None
+            assert z.read('SD_CARD/slot-advance-pro.efu')==pro_firmware
+            for name in z.namelist():
+                assert not name.lower().endswith(('.sav','.esv','.srm','.eep','.fla','.gb','.gbc','.png','.jpg'))
+        packages.append({'model':'everdrive-pro','file':archive.name,'converter_included':True,'empty_username_included':True,'zip_integrity':'pass','firmware_sha256':firmware['custom_sha256']})
         print(archive.name,archive.stat().st_size)
     (ROOT/'validation/release-validation.json').write_text(json.dumps({'status':'pass','packages':packages},indent=2)+'\n',encoding='utf-8')
 
