@@ -15,9 +15,9 @@ For EverDrive GBA Pro only; based on official firmware v26.1026.
 
 Put games in Games/GBA, Games/GB and Games/GBC.
 Keep your existing edgba folder. A syscore folder on the SD card is not needed.
-GB/GBC use the included unmodified Satoru v1.11 EverDrive build in
+GB/GBC use the included Satoru v1.11 build with slot. hotkeys in
 edgba/edapp/gb and edgba/edapp/gbc. Copy the edgba folder from this update too.
-Satoru's menu is L+Select. Keep Tilt off in the original EverDrive menu:
+Keep Tilt off in the original EverDrive menu:
 upstream Pro Tilt support is not ready; slot. also disables it at GB/GBC launch.
 Artwork uses the same format as the EZ-Flash version. Copy your complete
 SYSTEM/SLOT folder, including CARTS and CARTS_FLAT; LABELS alone is not enough.
@@ -30,9 +30,13 @@ alphabetical shelf, shown when nonempty. Your last shelf is remembered.
 Settings includes the original EverDrive menu for cartridge settings/clock,
 plus Thin/Chunky font and game titles below the cartridges. Chunky is the
 default; an existing saved font choice is kept.
-The default EverDrive in-game menu is retained, with its configured hotkey
-(L+R by default). The original loader handles saves, patches and game options.
-Omega's Hold Select shortcut and custom in-game menu are not used here.
+Hold Select for 3 seconds to save/return and eject. Start+Select opens the
+in-game menu: the stock EverDrive menu for GBA, Satoru's menu for GB/GBC.
+Change either shortcut in Settings > In-game hotkeys (A or Left/Right).
+Settings save immediately. Hold-to-return can also be disabled.
+GBA shortcuts require the stock EverDrive in-game-menu support for that ROM;
+games without its IRQ patches cannot use either shortcut.
+The original EverDrive loader still handles GBA saves, patches and game options.
 
 This is a local experimental firmware build. Software/emulator checks pass;
 physical installation, saving and return/eject transitions still need testing.

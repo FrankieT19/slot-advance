@@ -8,6 +8,7 @@
 #include "vendor/everdrive.h"
 #include "filesystem.h"
 #include "bridge.h"
+#include "hotkeys.h"
 #include "boot_diag.h"
 
 #define SLOT_EVERDRIVE_PRO 1
@@ -145,6 +146,9 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
         Slot_Message("Game path is too long","B: return");wait_btn();return 0;
     }
     mailbox.action=SLOT_ED_LAUNCH;mailbox.platform=Slot_GamePlatform(index);
+    SlotEdHotkeys keys={SLOT_ED_KEYS_MAGIC,slot_return_key,slot_menu_keys,gl_reset_on,0};
+    keys.check=~(keys.magic^keys.hold^keys.menu^keys.enabled);
+    ed_fci_wr(SLOT_ED_KEYS_FCI,&keys,sizeof(keys));
     SlotEd_StoreMailbox(&mailbox);
     if(slot_ed_open_file)f_close(slot_ed_open_file);
     Slot_FadeBlack();UIAudio_Stop();

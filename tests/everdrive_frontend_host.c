@@ -752,6 +752,16 @@ static void pro_ui_tests(void)
     slot_show_titles=0;CHECK(Slot_ReadConfigFile(SLOT_CONFIG));CHECK(slot_show_titles==1);
     slot_chunky_font=0;slot_config_dirty=1;CHECK(Slot_SaveConfig());
     slot_chunky_font=1;CHECK(Slot_ReadConfigFile(SLOT_CONFIG) && !slot_chunky_font);slot_chunky_font=1;
+    /* The hotkey submenu applies/saves each change, with normal A and B roles. */
+    gl_reset_on=1;slot_return_key=4;slot_menu_keys=12;
+    memset(mock_keys,0,sizeof(mock_keys));mock_event=0;
+    mock_keys[1]=KEY_A;mock_keys[2]=KEY_DOWN;mock_keys[3]=KEY_A;
+    mock_keys[4]=KEY_DOWN;mock_keys[5]=KEY_A;mock_keys[6]=KEY_B;
+    SlotEd_HotkeysMenu();
+    CHECK(!gl_reset_on && slot_return_key==8 && slot_menu_keys==24 && !slot_config_dirty);
+    gl_reset_on=1;slot_return_key=4;slot_menu_keys=12;
+    CHECK(Slot_ReadConfigFile(SLOT_CONFIG));CHECK(!gl_reset_on && slot_return_key==8 && slot_menu_keys==24);
+    gl_reset_on=1;slot_return_key=4;slot_menu_keys=12;slot_config_dirty=1;CHECK(Slot_SaveConfig());
     /* The optional font is exactly the native Unscii bitmap. */
     memset(slot_frame,0,240*160*2);Slot_Text("A",5,5,0x1234);
     for(y=0;y<8;y++)for(x=0;x<8;x++)

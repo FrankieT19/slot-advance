@@ -25,7 +25,7 @@ def main():
         card=Path(directory)
         # Padding forces cartridge loading: otherwise mGBA identifies this
         # small stock menu as multiboot and leaves the cartridge bus unmapped.
-        original=bytearray(args.patched_menu.read_bytes()).ljust(0x61000,b'\0')
+        original=bytearray(args.patched_menu.read_bytes()).ljust(0x62000,b'\0')
         def put(data,offset,halfwords):
             struct.pack_into('<'+'H'*len(halfwords),data,offset,*halfwords)
         def marker(data,offset,value):
@@ -56,12 +56,14 @@ def main():
             struct.pack_into('<I',data,272,value)
             return data
         cases=[(0,1,0xe003,0),(0x4252,1,1,0),(0x4252,2,9,0),(0x5452,0,0xe003,0),(0x5453,1,13,0),(0,0,42,0),(0x5452,0,42,0),(0,0,0xe007,0),(0,0,9,1),(0x5452,0,9,1),(0x4252,1,9,1),(0x4252,2,43,0)]
-        cases += [(0x4252,1,1,0)] # Same native launch with a GBA hardware profile.
+        cases += [(0x5453,2,44,0),(0x4252,1,1,0)] # Same native launch with a GBA hardware profile.
         for case_index,(mode,action,expected,restore) in enumerate(cases):
             platform=0 if case_index==len(cases)-1 else 2
             data=original.copy()
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action,platform)
+            keys=[0x4b485453,4,12,1];keys.append(~(keys[0]^keys[1]^keys[2]^keys[3])&0xffffffff)
+            struct.pack_into('<5I',data,0x61000,*keys)
             # Let native main reach its normal browser/SST boundary without
             # waiting for the absent MCU. All dispatch/CRT instructions stay real.
             ops=[];literals=[]
@@ -79,9 +81,12 @@ def main():
                 struct.pack_into('<H',init,index*2,0x4800|(register<<8)|(distance//4));init+=struct.pack('<I',value)
             data[0x353c:0x353c+len(init)]=init
             put(data,hook_offset('ed_fci_wr'),[0x4770])
+            # Model only the MCU state read. A return request must choose the
+            # stock Exit Game function rather than showing its menu.
+            put(data,hook_offset('ed_fci_rd'),[0x2002 if expected==44 else 0x2000,0x6008,0x4770])
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
             put(data,hook_offset('ed_fs_file_test'),[0x2000 if restore else 0x2004,0x4770])
-            marker(data,0x6010,9);marker(data,0xa7d0,13)
+            marker(data,0x6010,9);marker(data,0xa7d0,13);marker(data,0xa3d4,44)
             # Prepare records its two arguments, then succeeds. Start records
             # its mode and enters the REAL native mode/IGM dispatcher. Only
             # the final hardware-dependent IGM installer is stubbed. Passing
@@ -127,13 +132,18 @@ def main():
                 if expected>=0xe000:
                     assert C.c_uint.from_address(memory+0x3ffe0).value==expected,(hex(mode),action,mark)
                 else:assert mark==expected,(hex(mode),action,expected,mark)
-                if mode!=0x5453:
-                    # The actual ROM trampoline must have copied executable
-                    # driver instructions into IWRAM before the first MCU IO.
-                    address=symbols['ed_fci_wr'];offset=hook_offset('ed_fci_wr')
-                    assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
+                # The actual ROM trampoline copies the driver before MCU IO.
+                address=symbols['ed_fci_wr'];offset=hook_offset('ed_fci_wr')
+                assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
                 if expected==1:
                     assert prepare_mode==1 and start_mode==0
+                    assert C.c_uint.from_address(memory+0xe568).value==0x030038d0
+                    assert C.string_at(emulator.iwram[0]+0x38d0,0x498)==args.stock_menu.read_bytes()[0xdfd4:0xe46c]
+                    irq=(ROOT/'work/everdrive-pro/native-hotkeys.bin').read_bytes()
+                    assert C.string_at(emulator.iwram[0]+0x3d70,0x160)==irq[0x5c:]
+                    assert C.string_at(memory+0xe46c,0x5c)==irq[:0x5c]
+                    with_cheats=bytearray(irq[:0x5c]);struct.pack_into('<I',with_cheats,0x24,0xe3a02001)
+                    assert C.string_at(memory+0xe4c8,0x5c)==with_cheats
                     flags=C.c_ubyte.from_address(emulator.iwram[0]+0x37e).value
                     assert flags==(0x82 if platform else 0x92),(platform,hex(flags))
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
@@ -146,7 +156,7 @@ def main():
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
+        'checks':'Native hold request takes the stock Exit Game path, menu chord takes stock SST, custom hook templates preserve context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

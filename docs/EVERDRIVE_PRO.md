@@ -65,7 +65,7 @@ the Pro filesystem facade in the host test; physical cartridge IO is mocked.
 
 Only the menu.dat entry inside official firmware is patched. Its normal browser
 boundary enters slot. Native startup/save recovery, game preparation, saves,
-patches, emulator dispatch and SST dispatch stay native. The frontend component
+patches, emulator dispatch and the SST menu/save handlers stay native. The frontend component
 is SLOTADV/FRONTEND.BIN on SD, loaded into RAM1 at 0x08400000.
 
 The native launch argument was corrected from 1 (Safe) to **0 (Normal)**.
@@ -77,7 +77,7 @@ EverFront's reconstructed launch/save/IGM implementation was not copied.
 On a reported game return, a matching active ROM path allows the eject replay.
 Cold boot does not eject. Physical return behaviour, including GB/GBC paths,
 still needs testing. GB/GBC use the ordinary native EverDrive EDAPP loader and the bundled
-unmodified Satoru v1.11 EverDrive build (released 15 December 2026).
+Satoru v1.11 EverDrive build with local slot. controls (released 15 December 2026).
 
 The Pro-specific frontend (`platform/everdrive-pro/frontend.h`) now carries
 forward the earlier local Omega favourites implementation without altering
@@ -111,7 +111,7 @@ game's behaviour; physical launch/exit still needs testing.
 At each normal browser handoff, a read-only test for /restore.efu takes
 precedence over the frontend/launch. Presence enables the original display
 setter and enters the native browser. The bridge never opens it for writing,
-deletes it, installs it, or changes native SST dispatch. recovery.efu remains
+deletes it or installs it. The native SST menu remains available. recovery.efu remains
 the cartridge boot ROM's separate automatic recovery mechanism.
 
 Optional Font and Show titles settings persist independently, with Chunky as the default
@@ -128,7 +128,7 @@ now named Thin and Chunky.
 ## GB/GBC emulator setup
 
 The previous local ZIP shipped no emulator, relying on pre-existing EDAPP
-files. The package now supplies the unmodified upstream Satoru v1.11 EverDrive
+files. The package now supplies the locally rebuilt Satoru v1.11 EverDrive
 binary as edgba/edapp/{gb,gbc}/app.gba, with native INC_MODE=1, EXE_MODE=1,
 BRM_TYPE=SRAM configuration. app.gba also wins the stock menu's multiple-GBA
 selection rule. A post-insertion check accepts the folder's sole .gba or
@@ -139,7 +139,8 @@ Research: the official Pro manual documents the extension-based EDAPP folders.
 Jagoomba is a common community recommendation; ExJagoomba's old release URL
 is gone. Satoru is its active successor, with v1.11 released 15 December 2026 and an
 EverDrive build. Its pinned source/asset/sha256 are in vendor/satoru/source.json.
-No Omega emulator binary, controls patch, or reset code is used.
+The Omega emulator binary and mapper-reset code are not used; only the small
+shared hotkey validation/state machine and fade helpers are reused.
 
 Upstream still warns that Pro Tilt can corrupt saves. After successful native
 PrepareRom for GB/GBC, the bridge validates the pinned native GameInfo pointer
@@ -149,9 +150,9 @@ including SRAM type and RTC, are preserved, and GBA profiles are unchanged.
 Native launch errors now show a recoverable error instead of being hidden by
 the normal black transition. Firmware/model/save/RTC behaviour still needs
 physical testing. The native GBA in-game-menu dispatch is retained; Satoru's
-own menu uses L+Select.
+own menu defaults to Start+Select, using the shared slot. bindings.
 
-The exact upstream release binary boots the self-authored MBC1 battery GB and
+Both the upstream release and the modified production binary boot the self-authored MBC1 battery GB and
 GBC fixture ROMs through ordinary appended-ROM layout in mGBA: actual emulated
 CPU checkerboard output and Satoru menu opening are checked. The native bridge
 test verifies the EDAPP context and Tilt bit separately with MCU calls mocked.
@@ -159,6 +160,52 @@ Neither check proves physical save/clock/return correctness.
 
 Sources: https://github.com/Excalica/Satoru/releases/tag/v1.11 and
 https://krikzz.com/pub/support/everdrive-gba/pro-series/ed-gba-pro-manual.pdf.
+
+## Rebindable in-game hotkeys
+
+Defaults match Omega: hold Select for approximately three seconds to return,
+Start+Select to open the in-game menu. Settings > In-game hotkeys changes the
+single return button, the two menu buttons, and whether hold-return is enabled.
+A/Left/Right changes a row, B returns, and each change saves immediately.
+ReturnKey/MenuKeys are optional validated fields in old settings snapshots.
+Launch copies a checksummed parameter block to RAM1 offset 0x61000.
+
+GBA keeps the stock IRQ patch database, NORMAL launch mode, context capture,
+cheat interpreter, SST menu and Exit Game implementation. Two native header
+hook templates call a small controller in the unused end of the native MICC
+allocation (+0x4a0); its first 0x498 capture/resume bytes and the +0x600 cheat
+area are preserved. The temporary upload buffer is IWRAM 0x030038d0..0x03003ed0,
+after the verified native data end 0x030038c8 and below the display gate flag.
+Counter/config state is in RAM1 offset 0x61020, accessed while RAM1 is mapped;
+it never borrows game SRAM or mutable game work RAM. Only VBlank IRQs advance
+the 180-frame hold, and the two-button chord has priority and a release gate.
+An SST dispatch wrapper routes a hold request to the original Exit Game handler
+at 0x0200a3d5; ordinary menu requests enter the original 0x0200a7d1 handler.
+The native RT boot continues to handle saves and the existing powered-return
+eject check. Cold boot never interprets a pending hold as a return. Games
+without native IRQ patches, or with the stock IGM disabled, cannot use GBA
+hotkeys. Configured native-browser combinations still apply to launches made
+from that browser; slot. launches use the slot. settings.
+
+Satoru is built reproducibly from the pinned v1.11 source tree using
+`tools/build_satoru_slot.py`. Its input loop reuses the Omega hotkey state
+machine and physical GBA VBlank clock. Hold-return and the Exit tile both
+finish the normal SRAM backup and config write, preserve raster IRQ handling
+through a black fade, then perform a native RT reboot. All bank-switching SDK
+functions, their memset dependency, and the reset routine execute from EWRAM.
+The CPU/save format is unchanged. The production build has 496 bytes between
+static IWRAM data and the user stack top; software fixtures check canaries,
+GB/GBC save persistence, default/rebound/disabled controls and gradual fades.
+MCU/bank switching and save flushing still require physical cartridge testing.
+
+Build/test commands:
+
+~~~
+python tools/build_satoru_slot.py --source path/to/Satoru-1.11 --install
+python tools/build_satoru_slot.py --source path/to/Satoru-1.11 --test
+python tools/test_satoru_slot.py --core path/to/mgba_libretro.dll
+python tools/test_everdrive_hotkeys.py --core path/to/mgba_libretro.dll
+~~~
 
 ## Firmware integrity
 

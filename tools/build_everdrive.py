@@ -71,6 +71,16 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
         if 0x03000000<=address<0x03008000 and address+size>0x03007000:
             raise RuntimeError('Payload IWRAM exceeds reserved stack budget')
     bridge=[]
+    irq_obj=work/'native-hotkeys.o';irq_bin=work/'native-hotkeys.bin'
+    run([gcc,'-mcpu=arm7tdmi','-c',platform/'native_hotkeys.s','-o',irq_obj],'native-hotkeys-build.log')
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary','-j','.text',irq_obj,irq_bin],'native-hotkeys-copy.log')
+    irq=irq_bin.read_bytes()
+    if len(irq)!=0x5c+0x160:raise RuntimeError('Unexpected native hotkey allocation')
+    header='/* Generated from native_hotkeys.s. */\n'
+    for name,data in [('template',irq[:0x5c]),('control',irq[0x5c:])]:
+        header+='static const unsigned char slot_ed_irq_'+name+'[] = {'+','.join(str(x) for x in data)+'};\n'
+    (work/'native_hotkeys_data.h').write_text(header)
+    flags+=['-I'+str(work)]
     for source in [platform/'hook.c',platform/'vendor/everdrive.c',platform/'native_reset.s']:
         target=work/('bridge-'+source.stem+'.o')
         run([gcc,*flags,'-c',source,'-o',target],'bridge-'+source.stem+'.log')
@@ -153,7 +163,7 @@ SECTIONS {
     (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
-            'native_start_mode':0,'native_ingame_menu':'Unmodified native SST path and NORMAL launch mode',
+            'native_start_mode':0,'native_ingame_menu':'Stock native menu and Exit Game handlers with rebindable IRQ hotkeys; NORMAL launch mode',
             'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':False,
             'native_display_gate':True,'gb_gbc_emulator':emulator_meta,
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',

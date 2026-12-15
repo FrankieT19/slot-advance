@@ -1,11 +1,13 @@
 /* Version-pinned bridge for the stock v26.1026 menu. Called only at the
    normal file-browser boundary, after stock initialisation/save recovery.
-   SST dispatch remains inside the stock menu. */
+   The stock SST menu/save/Exit Game handlers are preserved. */
 #include <gba_types.h>
 #include <string.h>
 #include "vendor/everdrive.h"
 #include "bridge.h"
 #include "boot_diag.h"
+#include "hotkeys.h"
+#include "native_hotkeys_data.h"
 extern void SlotEd_ResetStock(void) __attribute__((noreturn));
 
 typedef unsigned (*PrepareRom)(const char*,unsigned);
@@ -15,6 +17,23 @@ typedef unsigned (*StockBrowser)(void);
 static unsigned native_browser(void)
 {
     return ((StockBrowser)0x02006011)();
+}
+
+static void native_hotkeys(unsigned resume)
+{
+    SlotEdHotkeys keys;
+    unsigned state[5];
+    unsigned char *microcode=(unsigned char*)0x030038d0;
+    memcpy(&keys,(const void*)SLOT_ED_KEYS_ADDRESS,sizeof(keys));
+    if(!SlotEd_KeysValid(&keys))return;
+    memcpy(microcode,(const void*)0x0200dfd4,0x600);
+    memcpy(microcode+0x4a0,slot_ed_irq_control,sizeof(slot_ed_irq_control));
+    state[0]=0;state[1]=0;state[2]=!!resume;state[3]=keys.enabled?keys.hold:0;state[4]=keys.menu;
+    ed_fci_wr(SLOT_ED_KEY_STATE_FCI,state,sizeof(state));
+    *(unsigned*)0x0200e568=(unsigned)microcode;
+    memcpy((void*)0x0200e46c,slot_ed_irq_template,sizeof(slot_ed_irq_template));
+    memcpy((void*)0x0200e4c8,slot_ed_irq_template,sizeof(slot_ed_irq_template));
+    *(unsigned*)0x0200e4ec=0xe3a02001; /* with cheats: mov r2,#1 */
 }
 
 static void boot_failure(unsigned stage,const char *text,unsigned error)
@@ -35,6 +54,16 @@ unsigned SlotEd_MenuHook(unsigned mode)
     SlotEdMailbox mailbox;
     unsigned result,interrupts=REG_IME;
     REG_IME=0;
+    if(mode==BMOD_GBA_SST){
+        unsigned action=0;
+        ed_fci_rd(SLOT_ED_KEY_STATE_FCI,&action,sizeof(action));
+        if(action==2){
+            *(volatile unsigned*)0x03003ff0=0;SlotEd_BlackScreen();REG_IME=interrupts;
+            return ((unsigned(*)(void))0x0200a3d5)(); /* native Exit Game */
+        }
+        native_hotkeys(1);REG_IME=interrupts;
+        return ((unsigned(*)(void))0x0200a7d1)();
+    }
     /* A maintenance file requests the original browser; only its updater may
        install it. Never consume/delete/flash restore.efu ourselves. */
     if(!ed_fs_file_test((u8*)"restore.efu")){
@@ -66,7 +95,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
             if(!game[0x22e])boot_failure(0xe00a,"GB/GBC emulator missing",0);
             game[0x21a]&=~0x10;
         }
-        if(!result)result=((StartRom)0x02003275)(SLOT_ED_NATIVE_NORMAL);
+        if(!result){native_hotkeys(0);result=((StartRom)0x02003275)(SLOT_ED_NATIVE_NORMAL);}
         boot_failure(0xe008,"Game launch failed",result);
     }
     SlotEd_BlackScreen();

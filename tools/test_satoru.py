@@ -1,4 +1,4 @@
-"""Boot the unchanged upstream Satoru release with self-authored GB/GBC ROMs.
+"""Boot the bundled production Satoru with self-authored GB/GBC ROMs.
 
 Appended layout matches EverDrive's normal INC_MODE=1 loader. MCU save/RTC and
 hardware return still require a cartridge; no commercial ROM is used here.
@@ -29,12 +29,13 @@ def main():
                 # title/menu/blank screen does not satisfy this pattern.
                 row=[centre.getpixel((x,60)) for x in range(160)]
                 assert row[0]!=row[1] and all(row[x]==row[x%2] for x in range(160))
-                emulator.keys={10};emulator.run(2);emulator.keys={10,2};emulator.run(3)
+                emulator.keys={3 if meta['modified'] else 10};emulator.run(2)
+                emulator.keys={3 if meta['modified'] else 10,2};emulator.run(3)
                 emulator.keys=set();emulator.run(25)
                 assert emulator.frame.tobytes()!=frame.tobytes(),'Satoru menu did not open'
                 cases.append({'system':'GBC' if color else 'GB','boot_pattern':'pass','own_menu':'pass'})
             finally:emulator.close()
-    report={'status':'pass','upstream_release':meta['release'],'unmodified_sha256':meta['sha256'],'cases':cases,
+    report={'status':'pass','upstream_release':meta['release'],'production_sha256':meta['sha256'],'cases':cases,
             'scope':'Real upstream emulator/GB CPU/render/menu, self-authored games, normal append layout. No physical MCU save, clock, Tilt, native IGM or return validation.'}
     (ROOT/'work/everdrive-pro/satoru-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

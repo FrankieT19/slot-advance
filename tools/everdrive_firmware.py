@@ -49,7 +49,7 @@ def patch_menu(stock,hook,profile):
         if stock[offset:offset+4].hex()!=profile[key]:raise ValueError('Native patch-site mismatch')
     if 'hook_image_ram_address' in profile:
         native_iwram_end=struct.unpack_from('<I',stock,0x1d8)[0]
-        if native_iwram_end>min(profile['hook_image_ram_address'],0x03003ff0) or profile['hook_image_ram_address']+profile['hook_image_bytes']>0x03007000:
+        if native_iwram_end>min(profile['hook_image_ram_address'],0x030038d0) or profile['hook_image_ram_address']+profile['hook_image_bytes']>0x03007000:
             raise ValueError('Hook overlaps native IWRAM data or stack reservation')
     end=(profile['hook_offset']+len(hook)+3)&~3
     if len(stock)>profile['hook_offset'] or end>0x40000:raise ValueError('Menu/hook overlap or native size limit')
@@ -76,6 +76,9 @@ def patch_menu(stock,hook,profile):
         struct.pack_into('<III',menu,0xe5b8,0xe14125b8,0xe3a00405,0xe1c020b0)
     distance=0xc4-(profile['browser_offset']+4)
     struct.pack_into('<HH',menu,profile['browser_offset'],0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
+    if stock[0x2a2:0x2a6]!=bytes.fromhex('0af095fa'):raise ValueError('Native SST dispatch mismatch')
+    distance=0xc4-(0x2a2+4)
+    struct.pack_into('<HH',menu,0x2a2,0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
     return bytes(menu)
 
 def build_firmware(original,hook,profile):
