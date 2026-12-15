@@ -67,6 +67,13 @@ def patch_menu(stock,hook,profile):
         # Thumb literal veneer in the EWRAM-relocated native graphics routine.
         menu[0xbe64:0xbe68]=bytes.fromhex('004b1847')
         struct.pack_into('<I',menu,0xbe68,profile['display_gate_address']|1)
+    if profile.get('native_reset_black'):
+        if struct.unpack_from('<III',stock,0xe5b8)!=(0xe3a00301,0xe3a01080,0xe1c010b0) or struct.unpack_from('<I',stock,0xe84c)[0]!=0x04000058:
+            raise ValueError('Native forced-blank patch-site mismatch')
+        # The preceding native loop leaves r1=04000058 and r2=0. Turn off
+        # layers through r1, then clear backdrop colour through r0. Stay in
+        # native EWRAM: the cartridge may already be mapped to the game bank.
+        struct.pack_into('<III',menu,0xe5b8,0xe14125b8,0xe3a00405,0xe1c020b0)
     distance=0xc4-(profile['browser_offset']+4)
     struct.pack_into('<HH',menu,profile['browser_offset'],0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
     return bytes(menu)

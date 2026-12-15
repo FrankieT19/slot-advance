@@ -117,6 +117,7 @@ SECTIONS {
                     'hook_image_bytes':len(image),'boot_diagnostics':False,
                     'black_entry_address':loader_addresses['SlotEd_BlackEntry'],
                     'display_gate_address':loader_addresses['SlotEd_DisplayGate'],
+                    'native_reset_black':True,
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
     from everdrive_firmware import build_firmware

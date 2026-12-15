@@ -1,6 +1,6 @@
 # EverDrive GBA Pro local firmware port
 
-Updated 14 December 2026. Based on published slot. advance v1.2.4,
+Updated 15 December 2026. Based on published slot. advance v1.2.4,
 commit a2a2fe9e0e620d07313c6212934198cb0b4fefdb. Nothing published.
 
 ## Research and correction
@@ -78,9 +78,47 @@ On a reported game return, a matching active ROM path allows the eject replay.
 Cold boot does not eject. Physical return behaviour, including GB/GBC paths,
 still needs testing. GB/GBC use the user's installed EverDrive emulators.
 
-The DS Style-derived renderer, font, three shelves, navigation, themes, artwork
-and sounds are retained. Experimental favourites/high-frame-rate changes are
-not included.
+The Pro-specific frontend (`platform/everdrive-pro/frontend.h`) now carries
+forward the earlier local Omega favourites implementation without altering
+Omega behaviour. Select toggles a favourite and shows a one-second toast.
+The extra shelf mixes GBA/GB/GBC alphabetically, supports removal in place,
+and is remembered across boot/return. The list uses absolute paths and keeps
+backup snapshots; the combined capacity covers all 3 x 512 normal ROM slots.
+The existing favourites file format and Omega artwork trees remain compatible.
+
+Artwork streaming now assembles a complete decoded cart in dedicated EWRAM,
+then writes it once to PSRAM (instead of 71/112 row transactions). A 32-entry
+cache retains distant images; nine neighbours are prefetched and navigation
+continues on its unchanged VBlank input/spring schedule. Incomplete images
+are never exposed. Favourites records are batched in 64-entry transfers. All
+FCI transfers remain below the SDK's 16-bit acknowledged-transfer length.
+The dedicated 24 KiB job buffer does not alias live fast drawing banks.
+
+The native full reset explicitly forced the LCD white at menu offset 0xe5bc.
+Three pinned ARM instructions at 0xe5b8 now disable the layers and clear
+backdrop colour, using the zero/r1 pointer left by the native register-clear
+loop. They stay inside native EWRAM: the cartridge can already be in its game
+bank here. Subsequent native instructions overwrite the modified scratch
+registers, and all original memory/handler/reset work remains.
+The launch spinner and
+its artificial delay are removed. A game's own startup display remains the
+game's behaviour; physical launch/exit still needs testing.
+
+At each normal browser handoff, a read-only test for /restore.efu takes
+precedence over the frontend/launch. Presence enables the original display
+setter and enters the native browser. The bridge never opens it for writing,
+deletes it, installs it, or changes native SST dispatch. recovery.efu remains
+the cartridge boot ROM's separate automatic recovery mechanism.
+
+Optional Font and Show titles settings persist independently, with DS Style
+and hidden titles as backward-compatible defaults. Chunky is the exact 8x8
+Unscii 8 ASCII subset used by EverFront, credited to viznut (public domain /
+CC0); upstream: https://github.com/viznut/unscii. This is not a synthetic bold
+or a font extracted from proprietary firmware. Text alignment, clock, footer
+username and toast widths account for 6/8-pixel advances. Long titles truncate
+within the screen and the title band is repainted during partial carousel
+updates. Printed label artwork keeps its existing pixels. About credits the
+port as "Developed by frankie".
 
 ## Firmware integrity
 
@@ -118,7 +156,8 @@ These are private v26.1026 addresses, not a supported public ABI.
 | Native display setter gate | EWRAM 0x0200be64 |
 | Checksummed mailbox | RAM1 offset 0x60000 |
 | Frontend | RAM1 offset 0x400000, maximum 2 MiB |
-| Artwork cache | RAM1 0x770000 to 0x78e000 |
+| Favourites records | RAM1 0x600000 to 0x663000 |
+| Artwork cache | RAM1 0x680000 to 0x740000 |
 | File table | RAM1 0x7a0000 to 0x7ad000 |
 | Native save cache, untouched | RAM1 0x7e0000 to 0x800000 |
 
@@ -139,6 +178,7 @@ python tools/test_everdrive_firmware.py --original path/to/edgba-pro-fw-v26.1026
 python tools/test_everdrive_bridge.py --stock-menu path/to/original/menu.dat --core path/to/mgba_libretro.dll
 python tools/test_everdrive_payload.py --core path/to/mgba_libretro.dll
 python tools/test_everdrive_filesystem.py --tcc path/to/tcc
+python tools/test_everdrive_frontend.py --tcc path/to/tcc
 ~~~
 
 Tests cover EFU round-trip/corruption checks, exact non-menu preservation,

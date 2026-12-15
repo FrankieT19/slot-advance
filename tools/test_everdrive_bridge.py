@@ -55,8 +55,8 @@ def main():
             for byte in data[:-4]:value=((value^byte)*16777619)&0xffffffff
             struct.pack_into('<I',data,272,value)
             return data
-        cases=[(0,1,0xe003),(0x4252,1,1),(0x4252,2,9),(0x5452,0,0xe003),(0x5453,1,13),(0,0,42),(0x5452,0,42),(0,0,0xe007)]
-        for mode,action,expected in cases:
+        cases=[(0,1,0xe003,0),(0x4252,1,1,0),(0x4252,2,9,0),(0x5452,0,0xe003,0),(0x5453,1,13,0),(0,0,42,0),(0x5452,0,42,0),(0,0,0xe007,0),(0,0,9,1),(0x5452,0,9,1),(0x4252,1,9,1),(0x4252,2,43,0)]
+        for mode,action,expected,restore in cases:
             data=original.copy()
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action)
@@ -66,6 +66,7 @@ def main():
             struct.pack_into('<II',data,0x3550,0x04000000,0x0203ff90)
             put(data,hook_offset('ed_fci_wr'),[0x4770])
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
+            put(data,hook_offset('ed_fs_file_test'),[0x2000 if restore else 0x2004,0x4770])
             marker(data,0x6010,9);marker(data,0xa7d0,13)
             # Prepare records its two arguments, then succeeds. Start records
             # its mode and enters the REAL native mode/IGM dispatcher. Only
@@ -86,15 +87,22 @@ def main():
                 data=data.ljust(0x400100,b'\0')
                 struct.pack_into('<5I',data,0x400000,0xe59f0008,0xe3a0102a,0xe5801000,0xeafffffe,0x0203ffbc)
                 if expected==42:data[0x4000ac:0x4000b0]=b'SLTP'
+            if expected==43:
+                # Real native reset entry segment, with only its later hardware
+                # work replaced by a marker. A white backdrop exposes regressions.
+                put(data,0x6010,[0x4a02,0x4803,0x8010,0x4b03,0x4718,0x46c0])
+                struct.pack_into('<III',data,0x601c,0x05000000,0x7fff,0x0200e5a0)
+                struct.pack_into('<8I',data,0xe5c4,0xe3a00301,0xe1d010b0,0xe59f200c,0xe5821000,
+                                 0xe3a0002b,0xe582000c,0xeafffffe,0x0203ffb0)
             rom=card/'bridge-test.gba';rom.write_bytes(data)
             emulator=Emulator(args.core)
             try:
                 emulator.load(rom);emulator.run(40)
                 memory=emulator.ewram[0]
                 native_visible=C.c_uint.from_address(emulator.iwram[0]+0x3ff0).value
-                assert native_visible==int(expected in (9,13)),(hex(mode),action,native_visible)
+                assert native_visible==int(expected in (9,13,43)),(hex(mode),action,native_visible)
                 initial_display,initial_blend=struct.unpack('<HH',C.string_at(memory+0x3ff90,4))
-                if native_visible:
+                if mode==0x5453 or (mode==0x4252 and action==2):
                     # The original HLE BIOS display state must reach native
                     # initialisation unchanged for SST/browser requests.
                     assert initial_display==0x80 and initial_blend==0,(hex(initial_display),hex(initial_blend))
@@ -104,7 +112,7 @@ def main():
                 path,prepare_mode,start_mode,mark=struct.unpack('<4I',C.string_at(memory+0x3ffb0,16))
                 if expected>=0xe000:
                     assert C.c_uint.from_address(memory+0x3ffe0).value==expected,(hex(mode),action,mark)
-                else:assert mark==expected,(hex(mode),action,mark)
+                else:assert mark==expected,(hex(mode),action,expected,mark)
                 if mode!=0x5453:
                     # The actual ROM trampoline must have copied executable
                     # driver instructions into IWRAM before the first MCU IO.
@@ -118,11 +126,11 @@ def main():
                 if expected in (1,9,13):
                     blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
                     assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))
-                if expected in (1,42):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
+                if expected in (1,42,43):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
+        'checks':'restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

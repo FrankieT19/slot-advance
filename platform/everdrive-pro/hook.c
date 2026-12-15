@@ -34,6 +34,12 @@ unsigned SlotEd_MenuHook(unsigned mode)
     SlotEdMailbox mailbox;
     unsigned result,interrupts=REG_IME;
     REG_IME=0;
+    /* A maintenance file requests the original browser; only its updater may
+       install it. Never consume/delete/flash restore.efu ourselves. */
+    if(!ed_fs_file_test((u8*)"restore.efu")){
+        *(volatile unsigned*)0x03003ff0=1;REG_IME=interrupts;
+        return native_browser();
+    }
     memcpy(&mailbox,(const void*)SLOT_ED_MAILBOX_ADDRESS,sizeof(mailbox));
     if(!SlotEd_Valid(&mailbox)){
         memset(&mailbox,0,sizeof(mailbox));

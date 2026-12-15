@@ -50,8 +50,18 @@ def main():
             settings_frame=emulator.frame.tobytes()
             emulator.press(0,12) # B -> carousel
             assert value('slot_count')==0 and emulator.frame.tobytes()!=settings_frame
+            emulator.press(3,12)
+            for _ in range(7):emulator.press(5,4) # Font row
+            emulator.press(8,12)
+            assert value('slot_chunky_font')==1
+            emulator.press(5,4);emulator.press(8,12) # Independent title option
+            assert value('slot_show_titles')==1
+            emulator.frame.save(work/'settings-font-check.png')
+            C.c_uint.from_address(pointer).value=0
+            emulator.press(0,12)
+            assert value('slot_count')==0
         finally:emulator.close()
-    report={'status':'pass','checks':'Payload executes at 08400000; CRT, VBlank IRQ, empty shelf, Pro settings, appearance change and return to shelf.',
+    report={'status':'pass','checks':'Payload executes at 08400000; CRT, VBlank IRQ, empty shelf, Pro settings, appearance, independent native Unscii/title toggles and return to shelf.',
             'scope':'Real Pro payload, with filesystem/RTC/FCI routines stubbed. Physical IO and populated shelves require hardware.'}
     (work/'payload-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

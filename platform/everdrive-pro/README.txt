@@ -22,7 +22,10 @@ Keep ROM filenames unchanged so they match the artwork. The included Label
 Converter can prepare artwork from Cart Studio labels.
 
 Left/Right chooses a game. L/R changes shelf. A plays. Start opens Settings.
-Select opens the original EverDrive menu for cartridge settings and the clock.
+Select adds/removes a favourite. Favourites from all three systems share an
+alphabetical shelf, shown when nonempty. Your last shelf is remembered.
+Settings includes the original EverDrive menu for cartridge settings/clock,
+plus optional Chunky (Unscii 8) font and game titles below the cartridges.
 The default EverDrive in-game menu is retained, with its configured hotkey
 (L+R by default). The original loader handles saves, patches and game options.
 Omega's Hold Select shortcut and custom in-game menu are not used here.
@@ -31,15 +34,18 @@ This is a local experimental firmware build. Software/emulator checks pass;
 physical installation, saving and return/eject transitions still need testing.
 
 Restore
-Copy RESTORE/edgba-pro-fw-v26.1026.efu to the SD card. Open the original
-EverDrive menu with Select and install that file to restore stock firmware.
+Copy RESTORE/edgba-pro-fw-v26.1026.efu to the SD-card root as restore.efu.
+Its presence opens the original EverDrive menu at startup. Select restore.efu
+and choose Install Firmware to restore stock firmware. We never install it
+automatically. Remove restore.efu to boot slot. again if you did not restore.
 If the menu cannot boot, copy that official file to the SD-card root as
 recovery.efu and boot the cartridge to use its normal recovery process.
 Remove recovery.efu after recovery completes.
 
 Credits
 Art/design by Brandon Kowalski and Markus.
-GBA port by frankiet19, built on slot. advance/DS Style.
+Developed by frankie, built on slot. advance/DS Style.
+Optional Unscii 8 font by viznut, public domain; also used by EverFront.
 EverDrive hardware library by Igor Golubovskiy (Krikzz), MIT licence.
 Firmware-access research informed by EverFront by Nelynes.
 Only the menu entry in the firmware package is modified; all other firmware

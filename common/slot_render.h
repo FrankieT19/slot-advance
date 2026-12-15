@@ -9,6 +9,10 @@
 #include "slot_username.h"
 #include "slot_hotkeys.h"
 #include "slot_assets.h"
+#ifdef SLOT_EVERDRIVE_PRO
+#include "unscii.h"
+static unsigned slot_chunky_font,slot_show_titles;
+#endif
 #ifdef __arm__
 #include <gba_base.h>
 #include <gba_dma.h>
@@ -36,6 +40,9 @@ static void Slot_DecodeBMP555(uint16_t *pixels,unsigned count)
 static uint16_t *slot_frame;
 static unsigned slot_theme; /* 0 wood, 1 dark, 2 light */
 static unsigned slot_platform;
+#ifdef SLOT_EVERDRIVE_PRO
+enum { SLOT_FAVOURITES=3, SLOT_SHELF_COUNT=4 };
+#endif
 static unsigned slot_skeuo=1;
 static unsigned slot_clock_visible=1;
 static char slot_time[6]="--:--";
@@ -87,15 +94,33 @@ static void SLOT_FAST Slot_Text(const char *text,int x,int y,uint16_t colour)
     unsigned char c;
     while((c=(unsigned char)*text++)) {
         if(c<32 || c>126) c='?';
-        for(row=0;row<12;row++) for(col=0;col<8;col++)
-            if((slot_font[c][row]&(128>>col)) && (unsigned)(x+col)<240 && (unsigned)(y+row)<160) slot_frame[(y+row)*240+x+col]=colour;
+        for(row=0;row<12;row++) for(col=0;col<8;col++){
+#ifdef SLOT_EVERDRIVE_PRO
+            unsigned bits=slot_chunky_font?(row>=2 && row<10?slot_unscii[c-32][row-2]:0):slot_font[c][row];
+#else
+            unsigned bits=slot_font[c][row];
+#endif
+            if((bits&(128>>col)) && (unsigned)(x+col)<240 && (unsigned)(y+row)<160) slot_frame[(y+row)*240+x+col]=colour;
+        }
+#ifdef SLOT_EVERDRIVE_PRO
+        x+=slot_chunky_font?8:6;
+#else
         x+=6;
+#endif
         if(x>=240) break;
     }
 }
+static unsigned Slot_TextWidth(const char *text)
+{
+#ifdef SLOT_EVERDRIVE_PRO
+    return strlen(text)*(slot_chunky_font?8:6);
+#else
+    return strlen(text)*6;
+#endif
+}
 static void Slot_Centred(const char *text,int y,uint16_t colour)
 {
-    Slot_Text(text,(240-(int)strlen(text)*6)/2,y,colour);
+    Slot_Text(text,(240-(int)Slot_TextWidth(text))/2,y,colour);
 }
 static inline void Slot_MapScaledEdges(unsigned char *inverse,unsigned sw,unsigned w,unsigned step)
 {
@@ -220,8 +245,14 @@ static void SLOT_FAST Slot_EndShelf(void){SlotCoverage *previous=slot_covered;sl
 static void Slot_Clock(void)
 {
     /* DS Style glyphs are 6 pixels wide and 12 high, with no resampling. */
+#ifdef SLOT_EVERDRIVE_PRO
+    char username[SLOT_USERNAME_MAX+1];snprintf(username,sizeof(username),"%.*s",slot_chunky_font?7:SLOT_USERNAME_MAX,slot_username);
+    Slot_Text(username,6,145,Slot_Ink());
+    if(slot_clock_visible)Slot_Text(slot_time,234-(int)Slot_TextWidth(slot_time),145,Slot_Ink());
+#else
     Slot_Text(slot_username,6,145,Slot_Ink());
     if(slot_clock_visible)Slot_Text(slot_time,204,145,Slot_Ink());
+#endif
 }
 static void Slot_BlankShelf(void)
 {
@@ -295,7 +326,7 @@ static void Slot_SettingsPage(const char *title,const char *const *labels,const 
         if(n==selected) { Slot_Rect(25,y-2,190,12,SLOT_RGB(74,64,59)); ink=0x7fff; }
         Slot_Text(labels[n],31,y-1,ink);
         snprintf(row,sizeof(row),"%s",values[n]);
-        Slot_Text(row,207-(int)strlen(row)*6,y-1,ink);
+        Slot_Text(row,207-(int)Slot_TextWidth(row),y-1,ink);
     }
     Slot_Clock();
 }
@@ -308,7 +339,11 @@ static void Slot_About(void)
     Slot_Centred(SLOT_DISPLAY_VERSION,41,ink);
     Slot_Centred("Art and design",59,ink);
     Slot_Centred("Brandon Kowalski / Markus",72,ink);
+#ifdef SLOT_EVERDRIVE_PRO
+    Slot_Centred("Developed by frankie",97,ink);
+#else
     Slot_Centred("GBA port by frankiet19",97,ink);
+#endif
     Slot_Centred("Built on DS Style",111,ink);
     Slot_Clock();
 }

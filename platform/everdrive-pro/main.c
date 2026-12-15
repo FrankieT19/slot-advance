@@ -111,7 +111,7 @@ static void Slot_SetAddonOptions(unsigned theme,unsigned hold,unsigned menu)
 {(void)theme;(void)hold;(void)menu;}
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent);
 extern void SlotEd_ResetStock(void) __attribute__((noreturn));
-#include "slot_frontend.h"
+#include "frontend.h"
 
 static void SlotEd_StoreMailbox(SlotEdMailbox *mailbox)
 {
@@ -123,7 +123,7 @@ static void SlotEd_NativeMenu(void)
     SlotEdMailbox mailbox={0};
     Slot_CancelArt();Slot_ClearNav();
     if(!Slot_SaveConfig()){Slot_Message("Settings write failed","Check card space");wait_btn();return;}
-    mailbox.action=SLOT_ED_BROWSER;mailbox.platform=slot_platform;
+    mailbox.action=SLOT_ED_BROWSER;mailbox.platform=slot_count?Slot_GamePlatform(slot_index[slot_platform]):0;
     strcpy(mailbox.path,SLOT_ED_PAYLOAD_PATH);
     SlotEd_StoreMailbox(&mailbox);
     Slot_FadeBlack();UIAudio_Stop();
@@ -131,26 +131,19 @@ static void SlotEd_NativeMenu(void)
 }
 static void Launcher_BeginLaunchScreen(void)
 {
-    /* Same short visual rest as the Omega build, followed by the loading ring. */
-    unsigned i;
-    for(i=0;i<6;i++){VBlankIntrWait();UIAudio_Update();}
-    Slot_Rect(100,60,40,40,Slot_Ground());
-    for(i=0;i<8;i++){
-        static const unsigned char x[]={19,28,32,28,19,10,6,10};
-        static const unsigned char y[]={6,10,19,28,32,28,19,10};
-        Slot_Rect(100+x[i],60+y[i],3,3,Slot_Ink());
-    }
-    Slot_Present();
+    /* Native loading follows the insertion directly, without a spinner/delay. */
 }
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 {
     SlotEdMailbox mailbox={0};
     (void)select;(void)recent;
-    int length=snprintf(mailbox.path,sizeof(mailbox.path),"%s/%s",currentpath,pFilename_buffer[index].filename);
+    int length=slot_platform==SLOT_FAVOURITES?
+        snprintf(mailbox.path,sizeof(mailbox.path),"%s",Slot_FavouriteAt(index)->path):
+        snprintf(mailbox.path,sizeof(mailbox.path),"%s/%s",currentpath,Slot_GameFilename(index));
     if(length<0 || (unsigned)length>=sizeof(mailbox.path)){
         Slot_Message("Game path is too long","B: return");wait_btn();return 0;
     }
-    mailbox.action=SLOT_ED_LAUNCH;mailbox.platform=slot_platform;
+    mailbox.action=SLOT_ED_LAUNCH;mailbox.platform=Slot_GamePlatform(index);
     SlotEd_StoreMailbox(&mailbox);
     if(slot_ed_open_file)f_close(slot_ed_open_file);
     Slot_FadeBlack();UIAudio_Stop();

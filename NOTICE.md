@@ -7,6 +7,7 @@ This combined derivative uses GPL-3.0-or-later to accommodate the Slot artwork a
 - The offline converter's shell palette, header exceptions, overlay model and format interpretation are adapted from Slot's `cart.rs`, `shell.rs`, `bitmaps.rs` and `cart_shell.rs`. Slot copyright and GPL obligations apply to that adaptation.
 - Label font: licence in `assets/slot/label.ttf.OFL.txt`.
 - DejaVu font: licence in `assets/slot/DejaVuSansMono.ttf.LICENSE.txt`.
+- Optional EverDrive UI font: Unscii 8 by viznut, public domain / CC0 ([upstream](https://github.com/viznut/unscii)). The native ASCII 8×8 glyph subset in `platform/everdrive-pro/unscii.h` matches EverFront's `src/font.c` at commit `da1ad15fc233fc59a0eb21bd50052474e11d7df7`; EverFront credits viznut in its font source and `NOTICE.txt`. No rescaling or artificial bolding is applied.
 - FatFs: ChaN; see notices in the inherited source.
 - The test tools use separately obtained devkitPro, mGBA and TinyCC. Those tools are not bundled in this package.
 
