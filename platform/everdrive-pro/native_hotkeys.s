@@ -11,12 +11,9 @@ SlotEd_IrqTemplate:
     ldreq pc,[r0,#-12]
     mov r1,#0xff             @ native combo installer still patches these bytes
     add r1,r1,#0xff00
-    @ Let the game finish its display/DMA work before optional cartridge IO.
+    @ Preserve the native IRQ contract: keep the caller's mode/stack and
+    @ forward to the original game handler through the final tail jump.
     push {r3,r12,lr}
-    adr lr,4f
-    ldr pc,[r0,#-12]
-4:
-    msr cpsr_c,#0xd2         @ game handlers may have enabled nested IRQs
     mov r1,#0x08000000
     mov r2,#0xaf
     strh r2,[r1,#0x8e]
@@ -48,7 +45,8 @@ SlotEd_IrqNoCheatsBranch:
 3:  mov r1,#0x08000000
     mov r2,#0xaa
     strh r2,[r1,#0x8e]
-    bx lr                   @ original game IRQ has already run exactly once
+    mov r0,#0x04000000
+    ldr pc,[r0,#-12]
     .ltorg
     .org SlotEd_IrqTemplate+0x9c
 .global SlotEd_IrqTemplateEnd

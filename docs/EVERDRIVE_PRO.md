@@ -172,13 +172,13 @@ Launch copies a checksummed parameter block to RAM1 offset 0x61000.
 
 GBA keeps the stock IRQ patch database, NORMAL launch mode, native context
 capture, cheat interpreter, menu and Exit Game save handling. The 156-byte
-header hook forwards to the original game IRQ first, exactly once, so the
-game can finish its display and DMA setup before optional cartridge work.
-It then opens game/MICC mode 0xaf and reads the MCU busy flag. Busy skips the
+header hook keeps the established final tail jump to the original game IRQ.
+It never forces a CPU mode or calls the game handler as a subroutine. It
+opens game/MICC mode 0xaf and reads the MCU busy flag. Busy skips the
 controller without spinning; idle calls the Thumb controller at MICC +0x49c.
 Native cheats keep their original +0x600 allocation and run on the normal
-poll path. The header restores mode 0xaa and returns to BIOS, without calling
-the game IRQ twice. The original combo-installer operands remain at +0x10.
+poll path. The header restores mode 0xaa and the original IRQ return LR, then hands
+off to the game handler exactly once, with the entry mode/stack unchanged. The original combo-installer operands remain at +0x10.
 
 The installed microcode buffer is IWRAM 0x030038d0..0x03003ed0, after native
 statics and below the display flag. MICC +0x498 holds a state-address literal,
@@ -220,14 +220,21 @@ a separate menu-ROM fade stage and no menu-bank switch before the fade.
 The installed native blank selector and early CRT gate keep capture/reboot
 black; the frontend uses its existing fade-in and cartridge eject replay.
 
-The local IRQ test 3 includes an optional diagnostic About line. Its bridge
+The local IRQ test 4 includes an optional diagnostic About line. Its bridge
 writes a build marker before launching the frontend; the frontend reads and
 consumes it. About reports firmware OK only when the matching bridge supplied
 the marker. A missing marker reports FW mismatch. Normal builds omit this diagnostic.
 Build with `--diagnostics` only for a local test package.
 
+IRQ test 3 had forced IRQ mode after invoking the game handler as a
+subroutine. A new system-mode entry fixture reproduces its lost-stack/launch
+failure. IRQ test 4 restores the original tail handoff and removes that mode
+write. Both IRQ- and system-mode entry fixtures now finish and check the
+mode received by the game handler. This is a launch regression fix; the
+non-blocking MCU protocol and in-MICC fade are retained.
+
 Software checks include 1,200 short taps, asynchronous state visibility,
-no controller status spins, game-IRQ-first ordering, busy-MCU bypass with
+no controller status spins, native tail handoff in IRQ/system contexts, busy-MCU bypass with
 and without cheats, repeated menu use and the timer boundary. The fade test
 executes the unmodified production MICC fade binary and the actual installed
 blank-selector instructions in mGBA: mode 3/4, windows, active HBlank DMA,

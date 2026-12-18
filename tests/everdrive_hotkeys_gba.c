@@ -2,6 +2,9 @@
 #include <stdint.h>
 #include <string.h>
 extern const unsigned char control_start[],control_end[];
+#ifndef SLOT_TEST_IRQ_ENTRY_MODE
+#define SLOT_TEST_IRQ_ENTRY_MODE 0xd2
+#endif
 static unsigned char code[156] __attribute__((aligned(4)));
 static unsigned char io_storage[0x210] EWRAM_BSS __attribute__((aligned(4)));
 #define io (io_storage+12)
@@ -10,8 +13,13 @@ static volatile unsigned next_action;
 static unsigned checks;
 static volatile unsigned forwards,controls,expected_forwards;
 #define CHECK(x) do{checks++;if(!(x)){result[0]=0xbad;result[1]=__LINE__;for(;;){}}}while(0)
-static __attribute__((target("thumb"),noinline)) unsigned sample(unsigned unused){CHECK(unused==0x04000000 && forwards==expected_forwards);controls++;return next_action;}
-static void game_irq(void){forwards++;CHECK(*(volatile unsigned short*)0x0200008e==0xaa);}
+static __attribute__((target("thumb"),noinline)) unsigned sample(unsigned unused){CHECK(unused==0x04000000 && forwards+1==expected_forwards);controls++;return next_action;}
+static void game_irq(void)
+{
+    unsigned psr;__asm__ volatile("mrs %0,cpsr":"=r"(psr));
+    forwards++;CHECK((psr&31)==(SLOT_TEST_IRQ_ENTRY_MODE&31));
+    CHECK(*(volatile unsigned short*)0x0200008e==0xaa);
+}
 static void poll(unsigned action,unsigned cheats,unsigned busy)
 {
     unsigned i;
@@ -28,7 +36,7 @@ static void poll(unsigned action,unsigned cheats,unsigned busy)
     *(unsigned*)(io-12)=(unsigned)game_irq;
     *(unsigned*)0x03007ff4=(unsigned)game_irq;
     register void *r0 __asm__("r0")=io;
-    __asm__ volatile("msr cpsr_c,#0xd2\n\tmov lr,pc\n\tbx %1\n\tmsr cpsr_c,#0xdf":"+r"(r0):"r"(code):"r1","r2","r3","r12","lr","cc","memory");
+    __asm__ volatile("msr cpsr_c,%2\n\tmov lr,pc\n\tbx %1\n\tmsr cpsr_c,#0xdf":"+r"(r0):"r"(code),"r"(SLOT_TEST_IRQ_ENTRY_MODE):"r1","r2","r3","r12","lr","cc","memory");
 }
 int main(void)
 {
