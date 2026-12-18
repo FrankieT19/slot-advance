@@ -1,6 +1,9 @@
 /* Executed from the cartridge's on-chip MICC window, never from game RAM.
    CPU stores to mapped cartridge ROM are not a persistent state interface.
-   Use the MCU FCI protocol for transitions, and its millisecond clock for holds. */
+   State lives in the spare MICC tail, written through the MCU FCI protocol.
+   Keep game PSRAM mapped throughout polling, including short taps: display
+   DMA may still be reading it while the CPU executes this IRQ handler. */
+#include "native_hotkey_layout.h"
 typedef unsigned U;
 typedef unsigned short H;
 typedef unsigned char B;
@@ -17,11 +20,13 @@ extern U SlotEd_TestKeys(void);
 #else
 #define READ(reg) ed[reg]
 #define WRITE(reg,value) (ed[reg]=(value))
-#define CONFIG(index) (((const volatile U*)0x08061020)[index])
+#define CONFIG(index) (((const volatile U*)SLOT_ED_IRQ_STATE_ADDRESS)[index])
 #define KEYS(io) (~*(volatile H*)((io)+0x130)&1023)
 #endif
 static const B write_command[]={0x2b,0xd4,0x33,0xcc,0x10,
-    0,0,0,0,0x20,0x10,0x06,0x04,4,0,0,0,0x10,0x13,0,0,0};
+    0,0,0,0,SLOT_ED_IRQ_STATE_FCI&255,(SLOT_ED_IRQ_STATE_FCI>>8)&255,
+    (SLOT_ED_IRQ_STATE_FCI>>16)&255,(SLOT_ED_IRQ_STATE_FCI>>24)&255,
+    4,0,0,0,0x10,0x13,0,0,0};
 static __attribute__((noinline)) void commit(U state)
 {
     U i;H a,b;
@@ -32,7 +37,7 @@ static __attribute__((noinline)) void commit(U state)
 U SlotEd_IrqControl(U io)
 {
     U held=KEYS(io),hold,menu,state,next,action=0;
-    WRITE(7,0xad);
+    WRITE(7,SLOT_ED_IRQ_OPEN_GAME);
     state=CONFIG(0);next=state;hold=CONFIG(3);menu=CONFIG(4);
     if((state&3)>=2){if(!(held&(hold|menu)))next=0;}
     else if((held&menu)==menu){next=2;action=1;}
@@ -44,6 +49,6 @@ U SlotEd_IrqControl(U io)
         else if(((clock-(state>>2))&0x3fffffff)>=3000){next=3;action=2;}
     }
     if(next!=state)commit(next);
-    WRITE(7,0xae);
+    WRITE(7,SLOT_ED_IRQ_LOCK_GAME);
     return action;
 }

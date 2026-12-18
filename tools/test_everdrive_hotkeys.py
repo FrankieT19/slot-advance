@@ -41,6 +41,7 @@ def main():
     lib=C.CDLL(str(dll));assert lib.run_tests()==0,'MCU-backed hotkey regression'
     lib.check_count.restype=C.c_uint;host_checks=lib.check_count()
     report={'status':'pass','checks':wrapper_checks+host_checks,'irq_wrapper_checks':wrapper_checks,
-            'scope':'Real ARM header: repeated normal/menu/hold capture paths return through bank restoration and original game IRQ, with/without native cheats. Real C controller: MCU-only persistent state, exact FIFO write packets, all ten keys, repeated menu release, 3000ms hold, clock wrap, rapid repeated polls, short releases, chord priority, disabled hold. MCU and capture body mocked.'}
+            'game_mapping_preserved':True,'rapid_tap_cycles':1200,
+            'scope':'Real ARM header: repeated normal/menu/hold capture paths return through bank restoration and original game IRQ, with/without native cheats. Real C controller: no switch to menu PSRAM; exact FIFO writes confined to MICC state tail; all ten keys, repeated menu release, 3000ms hold, clock wrap, rapid repeated polls, 1200 short taps, chord priority, disabled hold. MCU and capture body mocked; physical display DMA still needs hardware confirmation.'}
     (work/'hotkeys-validation.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

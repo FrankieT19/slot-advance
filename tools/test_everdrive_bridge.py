@@ -83,7 +83,13 @@ def main():
             put(data,hook_offset('ed_fci_wr'),[0x4770])
             # Model only the MCU state read. A return request must choose the
             # stock Exit Game function rather than showing its menu.
-            put(data,hook_offset('ed_fci_rd'),[0x2003 if expected==44 else 0x2000,0x6008,0x4770])
+            read_offset=hook_offset('ed_fci_rd')
+            read_ops=[0,0x6010,0x2003 if expected==44 else 0x2000,0x6008,0x4770]
+            if (read_offset+len(read_ops)*2)%4:read_ops.append(0x46c0)
+            read_literal=read_offset+len(read_ops)*2
+            read_ops[0]=0x4a00|((read_literal-((read_offset+4)&~3))//4)
+            put(data,read_offset,read_ops)
+            struct.pack_into('<I',data,read_literal,0x0203ff80)
             put(data,hook_offset('ed_fs_file_open'),[0x2004,0x4770])
             put(data,hook_offset('ed_fs_file_test'),[0x2000 if restore else 0x2004,0x4770])
             marker(data,0x6010,9);marker(data,0xa7d0,13);marker(data,0xa3d4,44)
@@ -132,6 +138,8 @@ def main():
                 if expected>=0xe000:
                     assert C.c_uint.from_address(memory+0x3ffe0).value==expected,(hex(mode),action,mark)
                 else:assert mark==expected,(hex(mode),action,expected,mark)
+                if mode==0x5453:
+                    assert C.c_uint.from_address(memory+0x3ff80).value==0x088505e0
                 # The actual ROM trampoline copies the driver before MCU IO.
                 address=symbols['ed_fci_wr'];offset=hook_offset('ed_fci_wr')
                 assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
@@ -142,6 +150,10 @@ def main():
                     irq=(ROOT/'work/everdrive-pro/native-hotkeys.bin').read_bytes()
                     control=(ROOT/'work/everdrive-pro/native-hotkey-runtime.bin').read_bytes()
                     assert C.string_at(emulator.iwram[0]+0x3d68,len(control))==control
+                    # The stock installer receives one complete MICC upload;
+                    # key polling no longer needs to switch to menu PSRAM.
+                    state=struct.unpack('<5I',C.string_at(emulator.iwram[0]+0x38d0+0x5e0,20))
+                    assert state==(0,0,0,4,12),state
                     assert C.c_uint.from_address(memory+0xe584).value==156
                     for slot,blob in [(0xe574,irq),(0xe578,bytearray(irq))]:
                         if slot==0xe578:blob[0x24]=1
@@ -152,6 +164,9 @@ def main():
                     pointer=(emulator.iwram[0]+path-0x03000000 if path>=0x03000000 else memory+path-0x02000000)
                     assert C.string_at(pointer)==b'/Games/GBC/Bridge test.gbc'
                 else:assert path==0 and prepare_mode==0 and start_mode==0
+                if expected==13:
+                    state=struct.unpack('<5I',C.string_at(emulator.iwram[0]+0x38d0+0x5e0,20))
+                    assert state==(2,0,0,4,12),state
                 if expected in (1,9,13):
                     blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
                     assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))
@@ -159,7 +174,7 @@ def main():
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'Native hold request takes the stock Exit Game path, menu chord takes stock SST, custom hook templates preserve context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
+        'checks':'Native hold request takes the stock Exit Game path, menu chord takes stock SST; MICC state upload/resume gate and state-read address verified; custom hook templates preserve context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

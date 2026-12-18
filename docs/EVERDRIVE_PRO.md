@@ -180,10 +180,21 @@ the title/header metadata is untouched. The temporary upload buffer is IWRAM
 display gate flag. Const templates live in the relocated bridge, and the
 native combo/loader table points at them with the new length.
 
-Hotkey config/state is in RAM1 offset 0x61020. State transitions use the normal
-MCU FCI write protocol; they never depend on direct CPU stores to mapped cart
-ROM. The previous test did depend on those stores, matching the hardware
-symptoms of a hold that never accumulates and a release gate that cannot clear.
+The frontend still supplies hotkey settings in RAM1 offset 0x61000. The native
+installer copies the five-word runtime state/config block into the unused
+MICC tail at +0x5e0, after the Thumb controller and before cheats at +0x600.
+The build checks that the controller and state cannot overlap. State transitions
+use MCU FCI writes to 0x088505e0; they never depend on direct CPU stores to
+mapped cart ROM. Menu dispatch reads the same MICC state before reinstalling
+the release gate for resume.
+
+Polling uses mode 0xaf (game PSRAM, MICC and control registers), then returns
+to native mode 0xae. It never switches to menu PSRAM. Previously the first
+hold poll and release wrote a state block in menu PSRAM with mode 0xad, which
+could expose the wrong ROM bank to a game's display DMA, even on a quick tap.
+The local tap-fix build removes that bank switch; visual confirmation still
+requires a physical cartridge. The native menu, context capture and save
+handlers are unchanged.
 There is no per-frame FCI write. Hold start, release, menu and exit are the only
 transitions. Time comes from the SDK's latched 32-bit millisecond timer; elapsed
 3000ms is independent of IRQ frequency, with modulo wrap handled explicitly.
@@ -200,6 +211,11 @@ never interprets an old hold state as a return. Games without native IRQ
 patches, or with the stock IGM disabled, cannot use GBA hotkeys. Configured
 native-browser combinations still apply to launches made from that browser;
 slot. launches use the slot. settings.
+
+The hotkey regression enforces game mapping during all state reads, timer
+reads and MCU state writes, including 1,200 rapid tap/release cycles over all
+ten possible return keys. The bridge regression checks the uploaded MICC
+state, resume release gate and the native dispatcher's state-read address.
 
 Satoru is built reproducibly from the pinned v1.11 source tree using
 `tools/build_satoru_slot.py`. Its input loop reuses the Omega hotkey state

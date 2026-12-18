@@ -5,24 +5,28 @@ static B packet[26];
 #define CHECK(x) do{checks++;if(!(x))failed++;}while(0)
 H SlotEd_TestRead(U reg)
 {
+    CHECK(mode==0xaf);
     if(reg==3)return (clock_value>>(timer_index++*8))&255;
     if(reg==2)return 0xa0;
     CHECK(0);return 0;
 }
 void SlotEd_TestWrite(U reg,H value)
 {
-    if(reg==7){mode=value;return;}
+    if(reg==7){
+        /* IRQ polling must never expose menu PSRAM to a game's ROM DMA. */
+        CHECK(value==0xaf || value==0xae);mode=value;return;
+    }
     if(reg==3){CHECK(value==0);timer_index=0;return;}
-    CHECK(reg==0 && mode==0xad && value<=255);
+    CHECK(reg==0 && mode==0xaf && value<=255);
     packet[packet_pos++]=(B)value;
     if(packet_pos==26){
-        static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0x20,0x10,0x06,0x04,4,0,0,0,0x10,0x13,0,0,0};
+        static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0xe0,0x05,0x85,0x08,4,0,0,0,0x10,0x13,0,0,0};
         U i,v=0;for(i=0;i<22;i++)CHECK(packet[i]==expected[i]);
         for(i=0;i<4;i++)v|=(U)packet[22+i]<<(i*8);
         values[0]=v;packets++;packet_pos=0;
     }
 }
-U SlotEd_TestConfig(U index){CHECK(mode==0xad && index<5);return values[index];}
+U SlotEd_TestConfig(U index){CHECK(mode==0xaf && index<5);return values[index];}
 U SlotEd_TestKeys(void){return keys;}
 static U poll(U held,U time)
 {
@@ -52,6 +56,15 @@ __attribute__((dllexport)) int run_tests(void)
     }
     values[0]=0;values[3]=0;values[4]=12;
     CHECK(!poll(4,0));CHECK(!poll(4,60000));CHECK(poll(12,60001)==1);
+    /* Rapid taps still reach the game, clear their hold state, and never
+       capture it or accumulate enough time to eject. Repeat for every key. */
+    for(key=1;key<=512;key<<=1){
+        values[0]=0;values[3]=key;values[4]=key==1?12:3;
+        for(i=0;i<120;i++){
+            CHECK(!poll(key,200000+i*200));
+            CHECK(!poll(0,200016+i*200) && !values[0]);
+        }
+    }
     return failed;
 }
 __attribute__((dllexport)) U check_count(void){return checks;}

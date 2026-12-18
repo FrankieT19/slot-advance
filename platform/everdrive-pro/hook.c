@@ -27,9 +27,11 @@ static void native_hotkeys(unsigned resume)
     memcpy(&keys,(const void*)SLOT_ED_KEYS_ADDRESS,sizeof(keys));
     if(!SlotEd_KeysValid(&keys))return;
     memcpy(microcode,(const void*)0x0200dfd4,0x600);
-    memcpy(microcode+0x498,slot_ed_irq_control,sizeof(slot_ed_irq_control));
+    memcpy(microcode+SLOT_ED_IRQ_CODE_OFFSET,slot_ed_irq_control,sizeof(slot_ed_irq_control));
     state[0]=resume?2:0;state[1]=0;state[2]=0;state[3]=keys.enabled?keys.hold:0;state[4]=keys.menu;
-    ed_fci_wr(SLOT_ED_KEY_STATE_FCI,state,sizeof(state));
+    /* The native installer uploads this entire buffer to MICC. Reading the
+       hotkey state there avoids exposing menu PSRAM to game DMA on taps. */
+    memcpy(microcode+SLOT_ED_IRQ_STATE_OFFSET,state,sizeof(state));
     *(unsigned*)0x0200e568=(unsigned)microcode;
     *(unsigned*)0x0200e56c=(unsigned)slot_ed_irq_template+0x10;
     *(unsigned*)0x0200e570=(unsigned)slot_ed_irq_cheats_template+0x10;

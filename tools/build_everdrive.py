@@ -83,7 +83,13 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     run([gcc,'-mcpu=arm7tdmi','-mthumb','-nostdlib','-Wl,-T,'+str(runtime_script),runtime_obj,'-o',runtime_elf],'native-runtime-link.log')
     run([binary/'arm-none-eabi-objcopy.exe','-O','binary',runtime_elf,runtime_bin],'native-runtime-copy.log')
     runtime=runtime_bin.read_bytes()
-    if len(runtime)>0x168:raise RuntimeError('Native runtime exceeds MICC slack: '+str(len(runtime)))
+    layout=(platform/'native_hotkey_layout.h').read_text()
+    code_offset=int(re.search(r'#define SLOT_ED_IRQ_CODE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
+    state_offset=int(re.search(r'#define SLOT_ED_IRQ_STATE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
+    if code_offset!=0x498 or state_offset+5*4>0x600:
+        raise RuntimeError('Native hotkey allocation overlaps capture/resume or cheats')
+    if len(runtime)>state_offset-code_offset:
+        raise RuntimeError('Native runtime overlaps its MICC state block: '+str(len(runtime)))
     header='/* Generated from native_hotkeys.s and native_hotkey_runtime.c. */\n'
     cheat_template=bytearray(template);cheat_template[0x24]=1
     for name,data in [('template',template),('cheats_template',cheat_template),('control',runtime)]:
