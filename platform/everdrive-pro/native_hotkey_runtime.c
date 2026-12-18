@@ -17,11 +17,24 @@ extern U SlotEd_TestKeys(void);
 #define WRITE(reg,value) SlotEd_TestWrite(reg,value)
 #define CONFIG(index) SlotEd_TestConfig(index)
 #define KEYS(io) SlotEd_TestKeys()
+extern void SlotEd_TestExitFade(U io);
+#define EXIT_FADE(io) SlotEd_TestExitFade(io)
 #else
 #define READ(reg) ed[reg]
 #define WRITE(reg,value) (ed[reg]=(value))
 #define CONFIG(index) (((const volatile U*)SLOT_ED_IRQ_STATE_ADDRESS)[index])
 #define KEYS(io) (~*(volatile H*)((io)+0x130)&1023)
+/* Only a committed exit may freeze the game and expose menu PSRAM. Stop
+   raster/audio DMA at VBlank before calling the separate ROM fade stage. */
+static __attribute__((noinline,noclone)) void exit_fade(U io)
+{
+    volatile H *gpu=(volatile H*)io;
+    while(gpu[3]<160){}
+    gpu[0x5d]=gpu[0x63]=gpu[0x69]=gpu[0x6f]=0;
+    WRITE(7,0xad);
+    ((void(*)(void))SLOT_ED_RETURN_STAGE_ADDRESS)();
+}
+#define EXIT_FADE(io) exit_fade(io)
 #endif
 static const B write_command[]={0x2b,0xd4,0x33,0xcc,0x10,
     0,0,0,0,SLOT_ED_IRQ_STATE_FCI&255,(SLOT_ED_IRQ_STATE_FCI>>8)&255,
@@ -38,7 +51,7 @@ U SlotEd_IrqControl(U io)
 {
     U held=KEYS(io),hold,menu,state,next,action=0;
     WRITE(7,SLOT_ED_IRQ_OPEN_GAME);
-    state=CONFIG(0);next=state;hold=CONFIG(3);menu=CONFIG(4);
+    state=CONFIG(0);next=state;hold=CONFIG(1);menu=CONFIG(2);
     if((state&3)>=2){if(!(held&(hold|menu)))next=0;}
     else if((held&menu)==menu){next=2;action=1;}
     else if(!(held&hold))next=0;
@@ -49,6 +62,7 @@ U SlotEd_IrqControl(U io)
         else if(((clock-(state>>2))&0x3fffffff)>=3000){next=3;action=2;}
     }
     if(next!=state)commit(next);
+    if(action==2)EXIT_FADE(io);
     WRITE(7,SLOT_ED_IRQ_LOCK_GAME);
     return action;
 }

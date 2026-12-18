@@ -1,6 +1,6 @@
 #define SLOT_ED_IRQ_TEST 1
 #include "../platform/everdrive-pro/native_hotkey_runtime.c"
-static U values[5],keys,clock_value,timer_index,mode,packets,packet_pos,checks,failed;
+static U values[3],keys,clock_value,timer_index,mode,packets,packet_pos,checks,failed,fade_calls;
 static B packet[26];
 #define CHECK(x) do{checks++;if(!(x))failed++;}while(0)
 H SlotEd_TestRead(U reg)
@@ -20,14 +20,19 @@ void SlotEd_TestWrite(U reg,H value)
     CHECK(reg==0 && mode==0xaf && value<=255);
     packet[packet_pos++]=(B)value;
     if(packet_pos==26){
-        static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0xe0,0x05,0x85,0x08,4,0,0,0,0x10,0x13,0,0,0};
+        static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0xf4,0x05,0x85,0x08,4,0,0,0,0x10,0x13,0,0,0};
         U i,v=0;for(i=0;i<22;i++)CHECK(packet[i]==expected[i]);
         for(i=0;i<4;i++)v|=(U)packet[22+i]<<(i*8);
         values[0]=v;packets++;packet_pos=0;
     }
 }
-U SlotEd_TestConfig(U index){CHECK(mode==0xaf && index<5);return values[index];}
+U SlotEd_TestConfig(U index){CHECK(mode==0xaf && index<3);return values[index];}
 U SlotEd_TestKeys(void){return keys;}
+void SlotEd_TestExitFade(U io)
+{
+    CHECK(io==0 && mode==0xaf && values[0]==3);
+    fade_calls++;
+}
 static U poll(U held,U time)
 {
     U action;keys=held;clock_value=time;action=SlotEd_IrqControl(0);
@@ -35,12 +40,12 @@ static U poll(U held,U time)
 }
 __attribute__((dllexport)) int run_tests(void)
 {
-    U key,cycle,i,start,old_packets;checks=failed=0;
+    U key,cycle,i,start,old_packets;checks=failed=fade_calls=0;
     for(key=1;key<=512;key<<=1){
-        values[0]=0;values[3]=key;values[4]=key==1?12:3;
+        values[0]=0;values[1]=key;values[2]=key==1?12:3;
         for(cycle=0;cycle<4;cycle++){
-            CHECK(poll(values[4],100)==1 && values[0]==2);
-            CHECK(!poll(values[4],3200));CHECK(!poll(0,3201) && !values[0]);
+            CHECK(poll(values[2],100)==1 && values[0]==2);
+            CHECK(!poll(values[2],3200));CHECK(!poll(0,3201) && !values[0]);
         }
         start=0xfffffff0u;
         CHECK(!poll(key,start));old_packets=packets;
@@ -51,20 +56,21 @@ __attribute__((dllexport)) int run_tests(void)
         CHECK(!poll(key,10000));CHECK(!poll(0,12000));
         CHECK(!poll(key,13000));CHECK(!poll(key,15999));CHECK(poll(key,16000)==2);
         poll(0,16001);
-        CHECK(!poll(key,17000));CHECK(poll(values[4],20000)==1); /* chord wins */
+        CHECK(!poll(key,17000));CHECK(poll(values[2],20000)==1); /* chord wins */
         poll(0,20001);
     }
-    values[0]=0;values[3]=0;values[4]=12;
+    values[0]=0;values[1]=0;values[2]=12;
     CHECK(!poll(4,0));CHECK(!poll(4,60000));CHECK(poll(12,60001)==1);
     /* Rapid taps still reach the game, clear their hold state, and never
        capture it or accumulate enough time to eject. Repeat for every key. */
     for(key=1;key<=512;key<<=1){
-        values[0]=0;values[3]=key;values[4]=key==1?12:3;
+        values[0]=0;values[1]=key;values[2]=key==1?12:3;
         for(i=0;i<120;i++){
             CHECK(!poll(key,200000+i*200));
             CHECK(!poll(0,200016+i*200) && !values[0]);
         }
     }
+    CHECK(fade_calls==20);
     return failed;
 }
 __attribute__((dllexport)) U check_count(void){return checks;}

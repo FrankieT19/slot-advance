@@ -62,7 +62,15 @@ SlotEd_ShowNative:
     ldrh r1,[r1]
     ldr r2,=0x5453
     cmp r1,r2
-    beq 3f
+    bne 8f
+    @ Hold-return has already faded the captured frame. Do not briefly
+    @ reveal the native theme while dispatching straight to Exit Game.
+    ldr r1,=SLOT_ED_IRQ_STATE_ADDRESS
+    ldr r1,[r1]
+    cmp r1,#3
+    beq 4f
+    b 3f
+8:
     ldr r2,=0x4252
     cmp r1,r2
     bne 4f

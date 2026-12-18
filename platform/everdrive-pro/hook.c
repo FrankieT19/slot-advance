@@ -22,13 +22,13 @@ static unsigned native_browser(void)
 static void native_hotkeys(unsigned resume)
 {
     SlotEdHotkeys keys;
-    unsigned state[5];
+    unsigned state[3];
     unsigned char *microcode=(unsigned char*)0x030038d0;
     memcpy(&keys,(const void*)SLOT_ED_KEYS_ADDRESS,sizeof(keys));
     if(!SlotEd_KeysValid(&keys))return;
     memcpy(microcode,(const void*)0x0200dfd4,0x600);
     memcpy(microcode+SLOT_ED_IRQ_CODE_OFFSET,slot_ed_irq_control,sizeof(slot_ed_irq_control));
-    state[0]=resume?2:0;state[1]=0;state[2]=0;state[3]=keys.enabled?keys.hold:0;state[4]=keys.menu;
+    state[0]=resume?2:0;state[1]=keys.enabled?keys.hold:0;state[2]=keys.menu;
     /* The native installer uploads this entire buffer to MICC. Reading the
        hotkey state there avoids exposing menu PSRAM to game DMA on taps. */
     memcpy(microcode+SLOT_ED_IRQ_STATE_OFFSET,state,sizeof(state));

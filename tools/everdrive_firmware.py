@@ -74,6 +74,14 @@ def patch_menu(stock,hook,profile):
         # layers through r1, then clear backdrop colour through r0. Stay in
         # native EWRAM: the cartridge may already be mapped to the game bank.
         struct.pack_into('<III',menu,0xe5b8,0xe14125b8,0xe3a00405,0xe1c020b0)
+    if 'return_stage_rom_offset' in profile:
+        if stock[0xe0b8:0xe0ba]!=bytes.fromhex('a022'):
+            raise ValueError('Native MICC forced-blank patch-site mismatch')
+        start=profile['return_stage_rom_offset'];length=profile['return_stage_bytes']
+        if start<profile['hook_offset']+0x200+profile['hook_image_bytes'] or start+length>len(menu):
+            raise ValueError('Return fade stage overlaps bridge or exceeds menu')
+        if hashlib.sha256(menu[start:start+length]).hexdigest()!=profile['return_stage_sha256']:
+            raise ValueError('Return fade stage checksum mismatch')
     distance=0xc4-(profile['browser_offset']+4)
     struct.pack_into('<HH',menu,profile['browser_offset'],0xf000|((distance>>12)&0x7ff),0xf800|((distance>>1)&0x7ff))
     if stock[0x2a2:0x2a6]!=bytes.fromhex('0af095fa'):raise ValueError('Native SST dispatch mismatch')

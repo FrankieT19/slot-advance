@@ -59,7 +59,8 @@ def main():
         cases += [(0x5453,2,44,0),(0x4252,1,1,0)] # Same native launch with a GBA hardware profile.
         for case_index,(mode,action,expected,restore) in enumerate(cases):
             platform=0 if case_index==len(cases)-1 else 2
-            data=original.copy()
+            data=original.copy().ljust(0x800600,b'\0')
+            struct.pack_into('<I',data,0x8005f4,3 if expected==44 else 0)
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action,platform)
             keys=[0x4b485453,4,12,1];keys.append(~(keys[0]^keys[1]^keys[2]^keys[3])&0xffffffff)
@@ -119,15 +120,40 @@ def main():
                 struct.pack_into('<III',data,0x601c,0x05000000,0x7fff,0x0200e5a0)
                 struct.pack_into('<8I',data,0xe5c4,0xe3a00301,0xe1d010b0,0xe59f200c,0xe5821000,
                                  0xe3a0002b,0xe582000c,0xeafffffe,0x0203ffb0)
+            if expected==44:
+                # Enter the native CRT from an already-black running display,
+                # as the production fade does. Initial emulator/BIOS startup
+                # frames are not part of a game's powered return.
+                first=struct.unpack_from('<I',data)[0];assert first>>24==0xea
+                target=8+((first&0xffffff)-(0x1000000 if first&0x800000 else 0))*4
+                shim=0x13000
+                ops=[0xe1a0300f,0xe3130302,
+                     0x0a000000|(((target-(shim+2*4+8))//4)&0xffffff),
+                     0xe3a00301,0xe3a01000,0xe1c010b0,0xe3a010ff,0xe1c015b0,
+                     0xe3a01010,0xe1c015b4,0xe59f2018,0xe3a01001,0xe5821000,
+                     0xe5921000,0xe3510002,0x1afffffc,
+                     0xea000000|(((target-(shim+16*4+8))//4)&0xffffff),0xeafffffe,
+                     0x0203ff84]
+                struct.pack_into('<I',data,0,0xea000000|((shim-8)//4))
+                struct.pack_into('<'+'I'*len(ops),data,shim,*ops)
             rom=card/'bridge-test.gba';rom.write_bytes(data)
             emulator=Emulator(args.core)
             try:
-                emulator.load(rom);emulator.run(40)
+                emulator.load(rom)
+                if expected==44:
+                    emulator.run(40)
+                    trigger=C.c_uint.from_address(emulator.ewram[0]+0x3ff84)
+                    assert trigger.value==1,'Warm-entry shim failed to reach black'
+                    trigger.value=2
+                    for _ in range(40):
+                        emulator.run(1)
+                        assert emulator.frame.getextrema()==((0,0),(0,0),(0,0)), 'Hold return revealed the native display'
+                else:emulator.run(40)
                 memory=emulator.ewram[0]
                 native_visible=C.c_uint.from_address(emulator.iwram[0]+0x3ff0).value
                 assert native_visible==int(expected in (9,13,43)),(hex(mode),action,native_visible)
                 initial_display,initial_blend=struct.unpack('<HH',C.string_at(memory+0x3ff90,4))
-                if mode==0x5453 or (mode==0x4252 and action==2):
+                if (mode==0x5453 and expected!=44) or (mode==0x4252 and action==2):
                     # The original HLE BIOS display state must reach native
                     # initialisation unchanged for SST/browser requests.
                     assert initial_display==0x80 and initial_blend==0,(hex(initial_display),hex(initial_blend))
@@ -139,7 +165,7 @@ def main():
                     assert C.c_uint.from_address(memory+0x3ffe0).value==expected,(hex(mode),action,mark)
                 else:assert mark==expected,(hex(mode),action,expected,mark)
                 if mode==0x5453:
-                    assert C.c_uint.from_address(memory+0x3ff80).value==0x088505e0
+                    assert C.c_uint.from_address(memory+0x3ff80).value==0x088505f4
                 # The actual ROM trampoline copies the driver before MCU IO.
                 address=symbols['ed_fci_wr'];offset=hook_offset('ed_fci_wr')
                 assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
@@ -152,8 +178,8 @@ def main():
                     assert C.string_at(emulator.iwram[0]+0x3d68,len(control))==control
                     # The stock installer receives one complete MICC upload;
                     # key polling no longer needs to switch to menu PSRAM.
-                    state=struct.unpack('<5I',C.string_at(emulator.iwram[0]+0x38d0+0x5e0,20))
-                    assert state==(0,0,0,4,12),state
+                    state=struct.unpack('<3I',C.string_at(emulator.iwram[0]+0x38d0+0x5f4,12))
+                    assert state==(0,4,12),state
                     assert C.c_uint.from_address(memory+0xe584).value==156
                     for slot,blob in [(0xe574,irq),(0xe578,bytearray(irq))]:
                         if slot==0xe578:blob[0x24]=1
@@ -165,16 +191,16 @@ def main():
                     assert C.string_at(pointer)==b'/Games/GBC/Bridge test.gbc'
                 else:assert path==0 and prepare_mode==0 and start_mode==0
                 if expected==13:
-                    state=struct.unpack('<5I',C.string_at(emulator.iwram[0]+0x38d0+0x5e0,20))
-                    assert state==(2,0,0,4,12),state
+                    state=struct.unpack('<3I',C.string_at(emulator.iwram[0]+0x38d0+0x5f4,12))
+                    assert state==(2,4,12),state
                 if expected in (1,9,13):
                     blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
                     assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))
-                if expected in (1,42,43):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
+                if expected in (1,42,43,44):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'Native hold request takes the stock Exit Game path, menu chord takes stock SST; MICC state upload/resume gate and state-read address verified; custom hook templates preserve context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; native display enabled for browser/SST and suppressed for launch; NORMAL native IGM dispatch.',
+        'checks':'Native hold request takes stock Exit Game and stays black across every captured native CRT frame; menu chord retains visible stock SST; compact MICC state upload/resume gate and state-read address verified; custom hook templates preserve installed context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; NORMAL native IGM dispatch.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

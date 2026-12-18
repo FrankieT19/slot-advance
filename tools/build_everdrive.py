@@ -86,7 +86,7 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     layout=(platform/'native_hotkey_layout.h').read_text()
     code_offset=int(re.search(r'#define SLOT_ED_IRQ_CODE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
     state_offset=int(re.search(r'#define SLOT_ED_IRQ_STATE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
-    if code_offset!=0x498 or state_offset+5*4>0x600:
+    if code_offset!=0x498 or state_offset+3*4>0x600:
         raise RuntimeError('Native hotkey allocation overlaps capture/resume or cheats')
     if len(runtime)>state_offset-code_offset:
         raise RuntimeError('Native runtime overlaps its MICC state block: '+str(len(runtime)))
@@ -95,6 +95,22 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     for name,data in [('template',template),('cheats_template',cheat_template),('control',runtime)]:
         header+='static const unsigned char slot_ed_irq_'+name+'[] = {'+','.join(str(x) for x in data)+'};\n'
     (work/'native_hotkeys_data.h').write_text(header)
+    # A committed return freezes game DMA before exposing this separate ROM
+    # stage. Keeping the full fade here preserves the stock MICC/cheat budget.
+    stage_address=int(re.search(r'#define SLOT_ED_RETURN_STAGE_ADDRESS (0x[0-9a-f]+)u',layout).group(1),16)&~1
+    stage_script=work/'return-fade.ld'
+    stage_script.write_text('ENTRY(SlotEd_ReturnFade)\nSECTIONS { . = '+hex(stage_address)+'; .text : { *(.text.SlotEd_ReturnFade) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.ARM.attributes) } }\n')
+    stage_elf=work/'return-fade.elf';stage_bin=work/'return-fade.bin'
+    run([gcc,*flags,'-ffreestanding','-fno-builtin','-nostdlib','-Wl,-T,'+str(stage_script),
+         platform/'native_return_fade.c','-o',stage_elf],'return-fade-build.log')
+    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',stage_elf,stage_bin],'return-fade-copy.log')
+    stage_symbols=run([binary/'arm-none-eabi-nm.exe','-n',stage_elf],'return-fade-symbols.txt')
+    stage_entries={line.split()[-1]:int(line.split()[0],16) for line in stage_symbols.splitlines() if len(line.split())==3}
+    if stage_entries.get('SlotEd_ReturnFade')!=stage_address:
+        raise RuntimeError('Native return fade entry does not match its MICC call target')
+    stage=stage_bin.read_bytes()
+    if not stage or len(stage)>0x1000 or stage_address!=0x08018000:
+        raise RuntimeError('Unexpected native return fade allocation')
     flags+=['-I'+str(work)]
     for source in [platform/'hook.c',platform/'vendor/everdrive.c',platform/'native_reset.s']:
         target=work/('bridge-'+source.stem+'.o')
@@ -124,7 +140,8 @@ SECTIONS {
     if len(image)>0x3000:raise RuntimeError('Hook exceeds IWRAM 4000..7000 window')
     loader_obj=work/'hook-loader.o';loader_elf=work/'hook-loader.elf';loader_bin=work/'hook-loader.bin'
     definitions={'SLOT_ED_HOOK_IMAGE_ROM':0x08014200,'SLOT_ED_HOOK_IMAGE_RAM':0x03004000,
-                 'SLOT_ED_HOOK_IMAGE_END':0x03004000+len(image),'SLOT_ED_HOOK_ENTRY':addresses['SlotEd_MenuHook']|1}
+                 'SLOT_ED_HOOK_IMAGE_END':0x03004000+len(image),'SLOT_ED_HOOK_ENTRY':addresses['SlotEd_MenuHook']|1,
+                 'SLOT_ED_IRQ_STATE_ADDRESS':0x08800000+state_offset}
     run([gcc,*flags,*['-Wa,--defsym,'+key+'='+hex(value) for key,value in definitions.items()],
         '-c',platform/'hook_loader.s','-o',loader_obj],'hook-loader-build.log')
     run([gcc,'-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-nostdlib','-Wl,-Ttext=0x08014000',
@@ -134,7 +151,10 @@ SECTIONS {
     loader_addresses={line.split()[-1]:int(line.split()[0],16) for line in loader_symbols.splitlines() if len(line.split())==3}
     loader=loader_bin.read_bytes()
     if len(loader)>0x200:raise RuntimeError('ROM hook loader exceeds reservation')
-    hook=work/'hook.bin';hook.write_bytes(loader.ljust(0x200,b'\0')+image)
+    hook=work/'hook.bin';hook_data=loader.ljust(0x200,b'\0')+image
+    stage_offset=stage_address-0x08014000
+    if len(hook_data)>stage_offset:raise RuntimeError('Menu bridge overlaps return fade stage')
+    hook.write_bytes(hook_data.ljust(stage_offset,b'\0')+stage)
     if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
     profile=json.loads((platform/'firmware-profile.json').read_text())
     profile.update({'hook_address':0x08014000,'hook_runtime_address':addresses['SlotEd_MenuHook'],
@@ -143,6 +163,9 @@ SECTIONS {
                     'black_entry_address':loader_addresses['SlotEd_BlackEntry'],
                     'display_gate_address':loader_addresses['SlotEd_DisplayGate'],
                     'native_reset_black':True,
+                    'return_stage_rom_offset':stage_address-0x08000000,
+                    'return_stage_bytes':len(stage),
+                    'return_stage_sha256':hashlib.sha256(stage).hexdigest(),
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
     from everdrive_firmware import build_firmware

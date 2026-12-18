@@ -181,20 +181,19 @@ display gate flag. Const templates live in the relocated bridge, and the
 native combo/loader table points at them with the new length.
 
 The frontend still supplies hotkey settings in RAM1 offset 0x61000. The native
-installer copies the five-word runtime state/config block into the unused
-MICC tail at +0x5e0, after the Thumb controller and before cheats at +0x600.
+installer copies the three-word runtime state/config block into the unused
+MICC tail at +0x5f4, after the Thumb controller and before cheats at +0x600.
 The build checks that the controller and state cannot overlap. State transitions
-use MCU FCI writes to 0x088505e0; they never depend on direct CPU stores to
+use MCU FCI writes to 0x088505f4; they never depend on direct CPU stores to
 mapped cart ROM. Menu dispatch reads the same MICC state before reinstalling
 the release gate for resume.
 
 Polling uses mode 0xaf (game PSRAM, MICC and control registers), then returns
-to native mode 0xae. It never switches to menu PSRAM. Previously the first
+to native mode 0xae. Short taps never switch to menu PSRAM. Previously the first
 hold poll and release wrote a state block in menu PSRAM with mode 0xad, which
 could expose the wrong ROM bank to a game's display DMA, even on a quick tap.
 The local tap-fix build removes that bank switch; visual confirmation still
-requires a physical cartridge. The native menu, context capture and save
-handlers are unchanged.
+requires a physical cartridge. The native menu and save handlers are unchanged.
 There is no per-frame FCI write. Hold start, release, menu and exit are the only
 transitions. Time comes from the SDK's latched 32-bit millisecond timer; elapsed
 3000ms is independent of IRQ frequency, with modulo wrap handled explicitly.
@@ -216,6 +215,32 @@ The hotkey regression enforces game mapping during all state reads, timer
 reads and MCU state writes, including 1,200 rapid tap/release cycles over all
 ten possible return keys. The bridge regression checks the uploaded MICC
 state, resume release gate and the native dispatcher's state-read address.
+
+### GBA hold-return fade
+
+After the three-second hold has committed an exit, the MICC helper waits for
+VBlank and stops all four DMA channels. Only then does it expose menu PSRAM
+and call the ROM fade stage at 0x08018000. The stage disables interrupts/audio,
+enables darkening in every window and freezes/fades the last game frame to
+black over nine VBlanks, using the shared fade helper. No game IRQ or raster
+DMA runs against the switched ROM bank.
+
+The stage uses a one-byte MCU FCI write at MICC +0xe4 to change the native
+capture's `MOVS r2,#0xa0` forced-white blank into `MOVS r2,#0`. The captured
+frame is already fully black, so the native capture/Exit Game path stays
+black. This live-code change is made only after a committed return; every
+ordinary launch and menu resume uploads the original capture code. The early
+CRT display gate also recognises exit state 3, suppressing the native theme
+before dispatching Exit Game. The frontend then uses its existing fade-in
+and cartridge eject replay. Native save handling still runs normally.
+
+`test_everdrive_return_fade.py` executes the production MICC freeze binary
+and the fade-stage source in mGBA, mocking only MCU FIFO effects. Frame
+checks cover mode 3/4, windows initially excluding blend effects, active
+HBlank DMA, a continuous black hold and the shared frontend fade-in. The
+bridge fixture enters the real patched CRT from a black warm handoff and
+checks every subsequent frame, while ordinary SST stays visible. Physical
+MCU timing, capture and save recovery still need cartridge confirmation.
 
 Satoru is built reproducibly from the pinned v1.11 source tree using
 `tools/build_satoru_slot.py`. Its input loop reuses the Omega hotkey state
