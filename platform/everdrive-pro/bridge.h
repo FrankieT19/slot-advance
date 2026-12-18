@@ -8,6 +8,9 @@
 #define SLOT_ED_MAILBOX_ADDRESS 0x08060000u
 #define SLOT_ED_MAILBOX_FCI 0x04060000u
 #define SLOT_ED_MAGIC 0x50544c53u
+#define SLOT_ED_TEST_BUILD_ADDRESS 0x08061040u
+#define SLOT_ED_TEST_BUILD_FCI 0x04061040u
+#define SLOT_ED_TEST_BUILD_ID 0x49525133u
 enum { SLOT_ED_IDLE, SLOT_ED_LAUNCH, SLOT_ED_BROWSER };
 /* Native v26.1026 launch modes: 0 normal, 1 safe, 2 Mode-A, 3 Mode-B.
    Safe and Mode-B bypass the native in-game-menu installer. */

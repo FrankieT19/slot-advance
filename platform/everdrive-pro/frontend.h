@@ -555,7 +555,12 @@ static void Slot_CartBack(void)
 static void Slot_ShowAbout(void)
 {
     unsigned armed=0;
-    Slot_About();Slot_Present();
+    Slot_About();
+#ifdef SLOT_ED_TEST_BUILD
+    Slot_Centred(slot_ed_running_firmware_test==SLOT_ED_TEST_BUILD_ID?
+        "IRQ test 3: firmware OK":"IRQ test 3: FW mismatch",128,slot_theme==2?0x1084:0x7fff);
+#endif
+    Slot_Present();
     while(1) {
         VBlankIntrWait();UIAudio_Update();scanKeys();
         if(Slot_DialogCanClose(&armed,keysHeld(),keysDown()))return;

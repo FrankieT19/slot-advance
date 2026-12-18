@@ -28,10 +28,16 @@ static void native_hotkeys(unsigned resume)
     if(!SlotEd_KeysValid(&keys))return;
     memcpy(microcode,(const void*)0x0200dfd4,0x600);
     memcpy(microcode+SLOT_ED_IRQ_CODE_OFFSET,slot_ed_irq_control,sizeof(slot_ed_irq_control));
-    state[0]=resume?2:0;state[1]=keys.enabled?keys.hold:0;state[2]=keys.menu;
+    state[0]=resume?0xa2:0;state[1]=keys.enabled?keys.hold:0;state[2]=keys.menu;
     /* The native installer uploads this entire buffer to MICC. Reading the
        hotkey state there avoids exposing menu PSRAM to game DMA on taps. */
     memcpy(microcode+SLOT_ED_IRQ_STATE_OFFSET,state,sizeof(state));
+    /* Native immediate DMA already stalls the CPU until completion. Reuse
+       its redundant poll plus MOVS blank value to select the display blank
+       from our capture state: menu 0xa2 -> forced blank 0xa0, exit 2 -> 0.
+       The literal at +0x498 is always within this Thumb LDR's reach. */
+    static const unsigned short blank[]={0x4aee,0x7812,0x3a02,0x46c0};
+    memcpy(microcode+0xde,blank,sizeof(blank));
     *(unsigned*)0x0200e568=(unsigned)microcode;
     *(unsigned*)0x0200e56c=(unsigned)slot_ed_irq_template+0x10;
     *(unsigned*)0x0200e570=(unsigned)slot_ed_irq_cheats_template+0x10;
@@ -61,7 +67,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
     if(mode==BMOD_GBA_SST){
         unsigned action=0;
         ed_fci_rd(SLOT_ED_KEY_STATE_FCI,&action,sizeof(action));
-        if(action==3){
+        if(action==2){
             *(volatile unsigned*)0x03003ff0=0;SlotEd_BlackScreen();REG_IME=interrupts;
             return ((unsigned(*)(void))0x0200a3d5)(); /* native Exit Game */
         }
@@ -103,6 +109,9 @@ unsigned SlotEd_MenuHook(unsigned mode)
         boot_failure(0xe008,"Game launch failed",result);
     }
     SlotEd_BlackScreen();
+#ifdef SLOT_ED_TEST_BUILD
+    {unsigned build=SLOT_ED_TEST_BUILD_ID;ed_fci_wr(SLOT_ED_TEST_BUILD_FCI,&build,sizeof(build));}
+#endif
     mailbox.action=SLOT_ED_IDLE;mailbox.boot_mode=mode;
     mailbox.checksum=SlotEd_Checksum(&mailbox);
     ed_fci_wr(SLOT_ED_MAILBOX_FCI,&mailbox,sizeof(mailbox));

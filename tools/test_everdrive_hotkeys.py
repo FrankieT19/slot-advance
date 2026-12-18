@@ -8,11 +8,12 @@ def main():
     p.add_argument('--devkitpro',type=Path,default=Path('C:/devkitPro'))
     p.add_argument('--tcc',type=Path,default=ROOT/'../tcc/tcc');a=p.parse_args()
     work=ROOT/'work/everdrive-pro';sdk=a.devkitpro;gcc=sdk/'devkitARM/bin/arm-none-eabi-gcc.exe'
+    layout=json.loads((work/'native-irq-layout.json').read_text())
     raw=(work/'native-hotkeys.bin').read_bytes();assert len(raw)==156
     (work/'control-test.bin').write_bytes(raw)
     asm=work/'control-test.s';asm.write_text('.section .rodata\n.align 2\n.global control_start,control_end\ncontrol_start:\n.incbin "'+(work/'control-test.bin').as_posix()+'"\ncontrol_end:\n')
     elf=work/'hotkeys-test.elf';rom=work/'hotkeys-test.gba'
-    subprocess.run([str(v) for v in [gcc,'-Os','-mcpu=arm7tdmi','-marm','-mthumb-interwork','-specs=gba.specs','-I'+str(sdk/'libgba/include'),ROOT/'tests/everdrive_hotkeys_gba.c',asm,'-L'+str(sdk/'libgba/lib'),'-lgba','-o',elf]],check=True)
+    subprocess.run([str(v) for v in [gcc,'-Os','-mcpu=arm7tdmi','-marm','-mthumb-interwork','-specs=gba.specs','-I'+str(sdk/'libgba/include'),'-DSLOT_ED_IRQ_CONTROL_ENTRY='+hex(layout['controller_entry']),'-DSLOT_ED_IRQ_CHEAT_BRANCH='+str(layout['cheat_branch_offset']),ROOT/'tests/everdrive_hotkeys_gba.c',asm,'-L'+str(sdk/'libgba/lib'),'-lgba','-o',elf]],check=True)
     subprocess.run([str(sdk/'devkitARM/bin/arm-none-eabi-objcopy.exe'),'-O','binary',str(elf),str(rom)],check=True)
     subprocess.run([str(sdk/'tools/bin/gbafix.exe'),str(rom)],check=True,capture_output=True)
     data=bytearray(rom.read_bytes()).ljust(0x800620,b'\0')
@@ -42,6 +43,6 @@ def main():
     lib.check_count.restype=C.c_uint;host_checks=lib.check_count()
     report={'status':'pass','checks':wrapper_checks+host_checks,'irq_wrapper_checks':wrapper_checks,
             'game_mapping_preserved':True,'rapid_tap_cycles':1200,
-            'scope':'Real ARM header: repeated normal/menu/hold capture paths return through bank restoration and original game IRQ, with/without native cheats. Real C controller: polling and short taps retain game PSRAM; exact FIFO writes confined to MICC state tail; all ten keys, repeated menu release, 3000ms hold, clock wrap, rapid repeated polls, 1200 short taps, chord priority, disabled hold; only committed exits invoke the freeze/fade stage. MCU and capture body mocked; physical timing still needs hardware confirmation.'}
+            'scope':'Real ARM header: game IRQ runs exactly once before cartridge polling; busy MCU skips polling without waiting, with/without cheats; normal/menu/hold routing and ABI preserved. Real C controller: complete asynchronous FIFO packets, state becomes visible only after poll returns, no MCU status reads/spins, all ten keys, repeated menu release, 3000ms hold, wrap, 1200 taps, chord priority and disabled hold. Only committed exits call the MICC fade. MCU and full capture body mocked; physical timing needs cartridge confirmation.'}
     (work/'hotkeys-validation.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

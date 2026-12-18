@@ -112,6 +112,9 @@ static void Slot_SetAddonOptions(unsigned theme,unsigned hold,unsigned menu)
 {(void)theme;(void)hold;(void)menu;}
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent);
 #include "emulator_files.h"
+#ifdef SLOT_ED_TEST_BUILD
+static unsigned slot_ed_running_firmware_test;
+#endif
 extern void SlotEd_ResetStock(void) __attribute__((noreturn));
 #include "frontend.h"
 
@@ -161,6 +164,10 @@ int main(void)
     SlotEd_BlackScreen();
     irqInit();irqSet(IRQ_VBLANK,Slot_VBlank);irqEnable(IRQ_VBLANK);
     ed_init(0);UIAudio_Init();
+#ifdef SLOT_ED_TEST_BUILD
+    slot_ed_running_firmware_test=*(const volatile unsigned*)SLOT_ED_TEST_BUILD_ADDRESS;
+    {unsigned consumed=0;ed_fci_wr(SLOT_ED_TEST_BUILD_FCI,&consumed,sizeof(consumed));}
+#endif
     memcpy(&mailbox,(const void*)SLOT_ED_MAILBOX_ADDRESS,sizeof(mailbox));
     if(SlotEd_Valid(&mailbox) && mailbox.boot_mode==BMOD_GBA_RETURN){
         char actual[512];

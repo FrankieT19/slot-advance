@@ -24,15 +24,24 @@ extern void SlotEd_TestExitFade(U io);
 #define WRITE(reg,value) (ed[reg]=(value))
 #define CONFIG(index) (((const volatile U*)SLOT_ED_IRQ_STATE_ADDRESS)[index])
 #define KEYS(io) (~*(volatile H*)((io)+0x130)&1023)
-/* Only a committed exit may freeze the game and expose menu PSRAM. Stop
-   raster/audio DMA at VBlank before calling the separate ROM fade stage. */
+/* All fade instructions stay in MICC. No menu-bank code is needed while
+   the game frame is still visible. The normal IRQ wrapper owns CMODE. */
 static __attribute__((noinline,noclone)) void exit_fade(U io)
 {
     volatile H *gpu=(volatile H*)io;
+    U level;
     while(gpu[3]<160){}
+    gpu[0x104]=0;
     gpu[0x5d]=gpu[0x63]=gpu[0x69]=gpu[0x6f]=0;
-    WRITE(7,0xad);
-    ((void(*)(void))SLOT_ED_RETURN_STAGE_ADDRESS)();
+    gpu[0x42]=0;
+    *(volatile U*)(io+0x48)|=0x20202020;
+    gpu[0x28]=255;
+    for(level=0;level<=16;level+=2){
+        gpu[0x2a]=level;
+        while(gpu[3]>=160){}
+        while(gpu[3]<160){}
+    }
+    gpu[0]=0;
 }
 #define EXIT_FADE(io) exit_fade(io)
 #endif
@@ -42,27 +51,26 @@ static const B write_command[]={0x2b,0xd4,0x33,0xcc,0x10,
     4,0,0,0,0x10,0x13,0,0,0};
 static __attribute__((noinline)) void commit(U state)
 {
-    U i;H a,b;
+    U i;
     for(i=0;i<sizeof(write_command);i++)WRITE(0,write_command[i]);
     for(i=0;i<4;i++)WRITE(0,(state>>(i*8))&255);
-    do{a=READ(2);b=READ(2);}while((a&1) && a!=b);
+    /* FIFO packets are complete before returning. The wrapper checks MCU
+       idle before polling again; no key transition blocks the game's IRQ. */
 }
 U SlotEd_IrqControl(U io)
 {
     U held=KEYS(io),hold,menu,state,next,action=0;
-    WRITE(7,SLOT_ED_IRQ_OPEN_GAME);
     state=CONFIG(0);next=state;hold=CONFIG(1);menu=CONFIG(2);
     if((state&3)>=2){if(!(held&(hold|menu)))next=0;}
-    else if((held&menu)==menu){next=2;action=1;}
+    else if((held&menu)==menu){next=0xa2;action=1;}
     else if(!(held&hold))next=0;
     else{
         U clock=0,i;WRITE(3,0);
         for(i=0;i<4;i++)clock|=(U)READ(3)<<(i*8);
         if(!state)next=(clock<<2)|1;
-        else if(((clock-(state>>2))&0x3fffffff)>=3000){next=3;action=2;}
+        else if(((clock-(state>>2))&0x3fffffff)>=3000){next=2;action=2;}
     }
     if(next!=state)commit(next);
     if(action==2)EXIT_FADE(io);
-    WRITE(7,SLOT_ED_IRQ_LOCK_GAME);
     return action;
 }

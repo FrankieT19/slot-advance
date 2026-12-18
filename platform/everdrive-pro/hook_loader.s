@@ -67,7 +67,7 @@ SlotEd_ShowNative:
     @ reveal the native theme while dispatching straight to Exit Game.
     ldr r1,=SLOT_ED_IRQ_STATE_ADDRESS
     ldr r1,[r1]
-    cmp r1,#3
+    cmp r1,#2
     beq 4f
     b 3f
 8:

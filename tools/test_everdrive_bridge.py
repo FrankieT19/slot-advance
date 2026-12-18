@@ -60,7 +60,7 @@ def main():
         for case_index,(mode,action,expected,restore) in enumerate(cases):
             platform=0 if case_index==len(cases)-1 else 2
             data=original.copy().ljust(0x800600,b'\0')
-            struct.pack_into('<I',data,0x8005f4,3 if expected==44 else 0)
+            struct.pack_into('<I',data,0x8005f4,2 if expected==44 else 0)
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action,platform)
             keys=[0x4b485453,4,12,1];keys.append(~(keys[0]^keys[1]^keys[2]^keys[3])&0xffffffff)
@@ -85,7 +85,7 @@ def main():
             # Model only the MCU state read. A return request must choose the
             # stock Exit Game function rather than showing its menu.
             read_offset=hook_offset('ed_fci_rd')
-            read_ops=[0,0x6010,0x2003 if expected==44 else 0x2000,0x6008,0x4770]
+            read_ops=[0,0x6010,0x2002 if expected==44 else 0x2000,0x6008,0x4770]
             if (read_offset+len(read_ops)*2)%4:read_ops.append(0x46c0)
             read_literal=read_offset+len(read_ops)*2
             read_ops[0]=0x4a00|((read_literal-((read_offset+4)&~3))//4)
@@ -172,7 +172,9 @@ def main():
                 if expected==1:
                     assert prepare_mode==1 and start_mode==0
                     assert C.c_uint.from_address(memory+0xe568).value==0x030038d0
-                    assert C.string_at(emulator.iwram[0]+0x38d0,0x498)==args.stock_menu.read_bytes()[0xdfd4:0xe46c]
+                    capture=bytearray(args.stock_menu.read_bytes()[0xdfd4:0xe46c])
+                    capture[0xde:0xe6]=bytes.fromhex('ee4a1278023ac046')
+                    assert C.string_at(emulator.iwram[0]+0x38d0,0x498)==capture
                     irq=(ROOT/'work/everdrive-pro/native-hotkeys.bin').read_bytes()
                     control=(ROOT/'work/everdrive-pro/native-hotkey-runtime.bin').read_bytes()
                     assert C.string_at(emulator.iwram[0]+0x3d68,len(control))==control
@@ -182,7 +184,7 @@ def main():
                     assert state==(0,4,12),state
                     assert C.c_uint.from_address(memory+0xe584).value==156
                     for slot,blob in [(0xe574,irq),(0xe578,bytearray(irq))]:
-                        if slot==0xe578:blob[0x24]=1
+                        if slot==0xe578:blob=(ROOT/'work/everdrive-pro/native-hotkeys-cheats.bin').read_bytes()
                         address=C.c_uint.from_address(memory+slot).value
                         assert C.string_at(emulator.iwram[0]+address-0x03000000,len(blob))==blob
                     flags=C.c_ubyte.from_address(emulator.iwram[0]+0x37e).value
@@ -192,7 +194,7 @@ def main():
                 else:assert path==0 and prepare_mode==0 and start_mode==0
                 if expected==13:
                     state=struct.unpack('<3I',C.string_at(emulator.iwram[0]+0x38d0+0x5f4,12))
-                    assert state==(2,4,12),state
+                    assert state==(0xa2,4,12),state
                 if expected in (1,9,13):
                     blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
                     assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))

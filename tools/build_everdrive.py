@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--firmware',type=Path,required=True,help='Original official Pro v26.1026 EFU')
     parser.add_argument('--output-dir',type=Path,default=ROOT/'dist/everdrive-pro-firmware')
     parser.add_argument('--converter',type=Path,help='Existing label converter EXE to bundle')
+    parser.add_argument('--diagnostics',action='store_true',help='Identify the loaded bridge in About for local hardware tests')
     args=parser.parse_args()
     sdk=args.devkitpro.resolve()
     work=ROOT/'work/everdrive-pro'
@@ -34,6 +35,7 @@ def main():
            '-Wno-unused-function','-Wno-unused-variable','-Wno-sign-compare',
            '-I'+str(platform),'-I'+str(platform/'vendor'),'-I'+str(ROOT/'common'),
            '-I'+str(sdk/'libgba/include')]
+    if args.diagnostics:flags+=['-DSLOT_ED_TEST_BUILD']
     objects=[]
     for source in [platform/'main.c',platform/'native_reset.s',platform/'vendor/everdrive.c',ROOT/'common/slot_blit.s']:
         target=work/(source.stem+('.iwram.o' if source.name=='everdrive.c' else '.o'))
@@ -77,40 +79,36 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     template=irq_bin.read_bytes()
     if len(template)!=0x9c:raise RuntimeError('Unexpected native IRQ header allocation')
     runtime_obj=work/'native-hotkey-runtime.o';runtime_elf=work/'native-hotkey-runtime.elf';runtime_bin=work/'native-hotkey-runtime.bin'
+    layout=(platform/'native_hotkey_layout.h').read_text()
+    code_offset=int(re.search(r'#define SLOT_ED_IRQ_CODE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
+    state_offset=int(re.search(r'#define SLOT_ED_IRQ_STATE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
     runtime_script=work/'native-hotkey-runtime.ld'
-    runtime_script.write_text('ENTRY(SlotEd_IrqControl)\nSECTIONS { . = 0x08800498; .text : { *(.text.SlotEd_IrqControl) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.ARM.attributes) } }\n')
+    runtime_script.write_text('ENTRY(SlotEd_IrqControl)\nSECTIONS { . = 0x08800498; .text : { LONG(0x088005f4) *(.text.SlotEd_IrqControl) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.ARM.attributes) } }\n')
     run([gcc,'-Os','-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-ffreestanding','-fno-builtin','-ffunction-sections','-c',platform/'native_hotkey_runtime.c','-o',runtime_obj],'native-runtime-build.log')
     run([gcc,'-mcpu=arm7tdmi','-mthumb','-nostdlib','-Wl,-T,'+str(runtime_script),runtime_obj,'-o',runtime_elf],'native-runtime-link.log')
     run([binary/'arm-none-eabi-objcopy.exe','-O','binary',runtime_elf,runtime_bin],'native-runtime-copy.log')
     runtime=runtime_bin.read_bytes()
-    layout=(platform/'native_hotkey_layout.h').read_text()
-    code_offset=int(re.search(r'#define SLOT_ED_IRQ_CODE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
-    state_offset=int(re.search(r'#define SLOT_ED_IRQ_STATE_OFFSET (0x[0-9a-f]+)u',layout).group(1),16)
+    if int.from_bytes(runtime[:4],'little')!=0x08800000+state_offset:
+        raise RuntimeError('Native capture state literal is not at MICC +0x498')
     if code_offset!=0x498 or state_offset+3*4>0x600:
         raise RuntimeError('Native hotkey allocation overlaps capture/resume or cheats')
     if len(runtime)>state_offset-code_offset:
         raise RuntimeError('Native runtime overlaps its MICC state block: '+str(len(runtime)))
     header='/* Generated from native_hotkeys.s and native_hotkey_runtime.c. */\n'
-    cheat_template=bytearray(template);cheat_template[0x24]=1
+    irq_symbols=run([binary/'arm-none-eabi-nm.exe','-n',irq_obj],'native-irq-symbols.txt')
+    irq_entries={line.split()[-1]:int(line.split()[0],16) for line in irq_symbols.splitlines() if len(line.split())==3}
+    cheat_offset=irq_entries['SlotEd_IrqNoCheatsBranch']
+    cheat_template=bytearray(template)
+    cheat_template[cheat_offset:cheat_offset+4]=bytes.fromhex('0000a0e1')
+    (work/'native-hotkeys-cheats.bin').write_bytes(cheat_template)
+    (work/'native-irq-layout.json').write_text(json.dumps({'controller_entry':0x0880049d,'cheat_branch_offset':cheat_offset,'state_address':0x08800000+state_offset},indent=2)+'\n')
+    runtime_symbols=run([binary/'arm-none-eabi-nm.exe','-n',runtime_elf],'native-runtime-symbols.txt')
+    runtime_entries={line.split()[-1]:int(line.split()[0],16) for line in runtime_symbols.splitlines() if len(line.split())==3}
+    if runtime_entries.get('SlotEd_IrqControl')!=0x0880049c:
+        raise RuntimeError('Native IRQ controller entry does not match its header call')
     for name,data in [('template',template),('cheats_template',cheat_template),('control',runtime)]:
         header+='static const unsigned char slot_ed_irq_'+name+'[] = {'+','.join(str(x) for x in data)+'};\n'
     (work/'native_hotkeys_data.h').write_text(header)
-    # A committed return freezes game DMA before exposing this separate ROM
-    # stage. Keeping the full fade here preserves the stock MICC/cheat budget.
-    stage_address=int(re.search(r'#define SLOT_ED_RETURN_STAGE_ADDRESS (0x[0-9a-f]+)u',layout).group(1),16)&~1
-    stage_script=work/'return-fade.ld'
-    stage_script.write_text('ENTRY(SlotEd_ReturnFade)\nSECTIONS { . = '+hex(stage_address)+'; .text : { *(.text.SlotEd_ReturnFade) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.ARM.attributes) } }\n')
-    stage_elf=work/'return-fade.elf';stage_bin=work/'return-fade.bin'
-    run([gcc,*flags,'-ffreestanding','-fno-builtin','-nostdlib','-Wl,-T,'+str(stage_script),
-         platform/'native_return_fade.c','-o',stage_elf],'return-fade-build.log')
-    run([binary/'arm-none-eabi-objcopy.exe','-O','binary',stage_elf,stage_bin],'return-fade-copy.log')
-    stage_symbols=run([binary/'arm-none-eabi-nm.exe','-n',stage_elf],'return-fade-symbols.txt')
-    stage_entries={line.split()[-1]:int(line.split()[0],16) for line in stage_symbols.splitlines() if len(line.split())==3}
-    if stage_entries.get('SlotEd_ReturnFade')!=stage_address:
-        raise RuntimeError('Native return fade entry does not match its MICC call target')
-    stage=stage_bin.read_bytes()
-    if not stage or len(stage)>0x1000 or stage_address!=0x08018000:
-        raise RuntimeError('Unexpected native return fade allocation')
     flags+=['-I'+str(work)]
     for source in [platform/'hook.c',platform/'vendor/everdrive.c',platform/'native_reset.s']:
         target=work/('bridge-'+source.stem+'.o')
@@ -151,10 +149,7 @@ SECTIONS {
     loader_addresses={line.split()[-1]:int(line.split()[0],16) for line in loader_symbols.splitlines() if len(line.split())==3}
     loader=loader_bin.read_bytes()
     if len(loader)>0x200:raise RuntimeError('ROM hook loader exceeds reservation')
-    hook=work/'hook.bin';hook_data=loader.ljust(0x200,b'\0')+image
-    stage_offset=stage_address-0x08014000
-    if len(hook_data)>stage_offset:raise RuntimeError('Menu bridge overlaps return fade stage')
-    hook.write_bytes(hook_data.ljust(stage_offset,b'\0')+stage)
+    hook=work/'hook.bin';hook.write_bytes(loader.ljust(0x200,b'\0')+image)
     if 0x14000+hook.stat().st_size>0x40000:raise RuntimeError('Menu bridge exceeds stock menu reservation')
     profile=json.loads((platform/'firmware-profile.json').read_text())
     profile.update({'hook_address':0x08014000,'hook_runtime_address':addresses['SlotEd_MenuHook'],
@@ -163,9 +158,7 @@ SECTIONS {
                     'black_entry_address':loader_addresses['SlotEd_BlackEntry'],
                     'display_gate_address':loader_addresses['SlotEd_DisplayGate'],
                     'native_reset_black':True,
-                    'return_stage_rom_offset':stage_address-0x08000000,
-                    'return_stage_bytes':len(stage),
-                    'return_stage_sha256':hashlib.sha256(stage).hexdigest(),
+                    'native_capture_blank_state':True,
                     'hook_sha256':hashlib.sha256(hook.read_bytes()).hexdigest(),
                     'payload_sha256':hashlib.sha256(rom.read_bytes()).hexdigest()})
     from everdrive_firmware import build_firmware
@@ -199,6 +192,9 @@ SECTIONS {
     from release_guides import guide
     version=re.search(r'SLOT_DISPLAY_VERSION "([^"]+)"',(ROOT/'common/slot_version.h').read_text()).group(1)
     (output/'README.txt').write_text(guide('everdrive-pro',version),encoding='utf-8',newline='\n')
+    if args.diagnostics:
+        with (output/'README.txt').open('a',encoding='utf-8') as out:
+            out.write('\nLOCAL IRQ TEST 3\nAfter installing the EFU, open Settings > About. The extra line should\nsay IRQ test 3: firmware OK. If it says FW mismatch, the frontend could\nnot confirm the matching firmware bridge. Reinstall the EFU and restart\nbefore testing the in-game controls.\n')
     shutil.copy2(platform/'vendor/LICENSE',card/'LICENSE.txt')
     (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],

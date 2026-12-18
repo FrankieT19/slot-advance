@@ -170,77 +170,71 @@ A/Left/Right changes a row, B returns, and each change saves immediately.
 ReturnKey/MenuKeys are optional validated fields in old settings snapshots.
 Launch copies a checksummed parameter block to RAM1 offset 0x61000.
 
-GBA keeps the stock IRQ patch database, NORMAL launch mode, context capture,
-cheat interpreter, SST menu and Exit Game implementation. Two 156-byte header
-hook templates call a Thumb controller in the unused end of the native MICC
-allocation (+0x498). The first 0x498 capture/resume bytes and the +0x600 cheat
-area are preserved. The templates end at the end of the original logo region;
-the title/header metadata is untouched. The temporary upload buffer is IWRAM
-0x030038d0..0x03003ed0, after verified native data end 0x030038c8 and below the
-display gate flag. Const templates live in the relocated bridge, and the
-native combo/loader table points at them with the new length.
+GBA keeps the stock IRQ patch database, NORMAL launch mode, native context
+capture, cheat interpreter, menu and Exit Game save handling. The 156-byte
+header hook forwards to the original game IRQ first, exactly once, so the
+game can finish its display and DMA setup before optional cartridge work.
+It then opens game/MICC mode 0xaf and reads the MCU busy flag. Busy skips the
+controller without spinning; idle calls the Thumb controller at MICC +0x49c.
+Native cheats keep their original +0x600 allocation and run on the normal
+poll path. The header restores mode 0xaa and returns to BIOS, without calling
+the game IRQ twice. The original combo-installer operands remain at +0x10.
 
-The frontend still supplies hotkey settings in RAM1 offset 0x61000. The native
-installer copies the three-word runtime state/config block into the unused
-MICC tail at +0x5f4, after the Thumb controller and before cheats at +0x600.
-The build checks that the controller and state cannot overlap. State transitions
-use MCU FCI writes to 0x088505f4; they never depend on direct CPU stores to
-mapped cart ROM. Menu dispatch reads the same MICC state before reinstalling
-the release gate for resume.
+The installed microcode buffer is IWRAM 0x030038d0..0x03003ed0, after native
+statics and below the display flag. MICC +0x498 holds a state-address literal,
+followed by the controller/fade code. Three state/config words live at +0x5f4;
+build checks enforce the code and state limits. The frontend supplies settings
+at RAM1 +0x61000, and the installer uploads these settings with the microcode.
+All key polling stays in the game bank. No arbitrary game RAM is reserved.
 
-Polling uses mode 0xaf (game PSRAM, MICC and control registers), then returns
-to native mode 0xae. Short taps never switch to menu PSRAM. Previously the first
-hold poll and release wrote a state block in menu PSRAM with mode 0xad, which
-could expose the wrong ROM bank to a game's display DMA, even on a quick tap.
-The local tap-fix build removes that bank switch; visual confirmation still
-requires a physical cartridge. The native menu and save handlers are unchanged.
-There is no per-frame FCI write. Hold start, release, menu and exit are the only
-transitions. Time comes from the SDK's latched 32-bit millisecond timer; elapsed
-3000ms is independent of IRQ frequency, with modulo wrap handled explicitly.
-A two-bit tagged state records idle, held timestamp, menu release gate or exit.
-The chord has priority. On either menu or exit, the wrapper calls the original
-capture handler, then restores bank mapping and forwards to the game's IRQ
-handler when it resumes. It also preserves r12 around the C call. Native cheats
-use their original entry when no menu/exit is requested.
+Hold start, release, menu and exit transitions enqueue complete 26-byte MCU
+FCI packets to update the state word at 0x088505f4. There is no completion
+spin in the game IRQ and no write on an unchanged poll. The next IRQ retries
+only when the MCU is idle, so queued state is visible before it is polled
+again. The held timestamp still uses the latched millisecond clock, with
+explicit wrap handling and a 3000 ms threshold. The chord has priority.
+Idle is 0, held timestamps have tag 1, menu/release-gate is 0xa2 and exit is 2.
 
-An SST dispatch wrapper routes an exit state to the original Exit Game handler
-at 0x0200a3d5; ordinary menu requests enter the original 0x0200a7d1 handler.
-Native RT boot handles saves and the powered-return eject check. Cold boot
-never interprets an old hold state as a return. Games without native IRQ
-patches, or with the stock IGM disabled, cannot use GBA hotkeys. Configured
-native-browser combinations still apply to launches made from that browser;
-slot. launches use the slot. settings.
+The native capture's redundant immediate-DMA poll and blank-value load are
+replaced in the uploaded buffer at MICC +0xde with eight Thumb bytes. They
+load the state byte through the +0x498 literal and subtract 2: menu 0xa2
+selects the original forced blank 0xa0, while exit 2 selects a black backdrop
+with the fade still active. All remaining capture/resume and save code is
+unchanged. This is installed before the game starts, rather than relying on
+a live one-byte MCU code patch during exit.
 
-The hotkey regression enforces game mapping during all state reads, timer
-reads and MCU state writes, including 1,200 rapid tap/release cycles over all
-ten possible return keys. The bridge regression checks the uploaded MICC
-state, resume release gate and the native dispatcher's state-read address.
+The SST dispatcher routes exit 2 to native Exit Game at 0x0200a3d5. Ordinary
+menu requests enter 0x0200a7d1 and resume with the release gate armed. The
+early CRT display gate also recognises exit 2 and keeps the native theme
+hidden. Native RT boot handles saves and the powered-return eject check;
+cold boot cannot replay an old return. Games without a native IRQ patch,
+or with the native in-game menu disabled, still cannot use GBA shortcuts.
 
 ### GBA hold-return fade
 
-After the three-second hold has committed an exit, the MICC helper waits for
-VBlank and stops all four DMA channels. Only then does it expose menu PSRAM
-and call the ROM fade stage at 0x08018000. The stage disables interrupts/audio,
-enables darkening in every window and freezes/fades the last game frame to
-black over nine VBlanks, using the shared fade helper. No game IRQ or raster
-DMA runs against the switched ROM bank.
+The entire fade runs from MICC, in the same game mapping as the controller.
+After a committed exit it waits for VBlank, stops all four DMA channels and
+audio, enables darkening in all windows and fades the frozen game frame over
+nine VBlanks. It then leaves only the darkened backdrop. There is no jump to
+a separate menu-ROM fade stage and no menu-bank switch before the fade.
+The installed native blank selector and early CRT gate keep capture/reboot
+black; the frontend uses its existing fade-in and cartridge eject replay.
 
-The stage uses a one-byte MCU FCI write at MICC +0xe4 to change the native
-capture's `MOVS r2,#0xa0` forced-white blank into `MOVS r2,#0`. The captured
-frame is already fully black, so the native capture/Exit Game path stays
-black. This live-code change is made only after a committed return; every
-ordinary launch and menu resume uploads the original capture code. The early
-CRT display gate also recognises exit state 3, suppressing the native theme
-before dispatching Exit Game. The frontend then uses its existing fade-in
-and cartridge eject replay. Native save handling still runs normally.
+The local IRQ test 3 includes an optional diagnostic About line. Its bridge
+writes a build marker before launching the frontend; the frontend reads and
+consumes it. About reports firmware OK only when the matching bridge supplied
+the marker. A missing marker reports FW mismatch. Normal builds omit this diagnostic.
+Build with `--diagnostics` only for a local test package.
 
-`test_everdrive_return_fade.py` executes the production MICC freeze binary
-and the fade-stage source in mGBA, mocking only MCU FIFO effects. Frame
-checks cover mode 3/4, windows initially excluding blend effects, active
-HBlank DMA, a continuous black hold and the shared frontend fade-in. The
-bridge fixture enters the real patched CRT from a black warm handoff and
-checks every subsequent frame, while ordinary SST stays visible. Physical
-MCU timing, capture and save recovery still need cartridge confirmation.
+Software checks include 1,200 short taps, asynchronous state visibility,
+no controller status spins, game-IRQ-first ordering, busy-MCU bypass with
+and without cheats, repeated menu use and the timer boundary. The fade test
+executes the unmodified production MICC fade binary and the actual installed
+blank-selector instructions in mGBA: mode 3/4, windows, active HBlank DMA,
+continuous black hold and shared frontend fade-in. It separately checks the
+normal-menu marker still selects forced blank. The bridge test enters the
+real patched CRT from black and checks every subsequent frame. Physical
+IRQ timing, full capture/resume and save recovery still need cartridge tests.
 
 Satoru is built reproducibly from the pinned v1.11 source tree using
 `tools/build_satoru_slot.py`. Its input loop reuses the Omega hotkey state

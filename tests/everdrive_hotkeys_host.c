@@ -1,13 +1,14 @@
 #define SLOT_ED_IRQ_TEST 1
 #include "../platform/everdrive-pro/native_hotkey_runtime.c"
 static U values[3],keys,clock_value,timer_index,mode,packets,packet_pos,checks,failed,fade_calls;
+static U pending_state,pending;
 static B packet[26];
 #define CHECK(x) do{checks++;if(!(x))failed++;}while(0)
 H SlotEd_TestRead(U reg)
 {
     CHECK(mode==0xaf);
     if(reg==3)return (clock_value>>(timer_index++*8))&255;
-    if(reg==2)return 0xa0;
+    if(reg==2){CHECK(0);return 0xa0;} /* Never spin on MCU completion here. */
     CHECK(0);return 0;
 }
 void SlotEd_TestWrite(U reg,H value)
@@ -23,20 +24,24 @@ void SlotEd_TestWrite(U reg,H value)
         static const B expected[]={0x2b,0xd4,0x33,0xcc,0x10,0,0,0,0,0xf4,0x05,0x85,0x08,4,0,0,0,0x10,0x13,0,0,0};
         U i,v=0;for(i=0;i<22;i++)CHECK(packet[i]==expected[i]);
         for(i=0;i<4;i++)v|=(U)packet[22+i]<<(i*8);
-        values[0]=v;packets++;packet_pos=0;
+        pending_state=v;pending=1;packets++;packet_pos=0;
     }
 }
 U SlotEd_TestConfig(U index){CHECK(mode==0xaf && index<3);return values[index];}
 U SlotEd_TestKeys(void){return keys;}
 void SlotEd_TestExitFade(U io)
 {
-    CHECK(io==0 && mode==0xaf && values[0]==3);
+    CHECK(io==0 && mode==0xaf && pending && pending_state==2);
     fade_calls++;
 }
 static U poll(U held,U time)
 {
-    U action;keys=held;clock_value=time;action=SlotEd_IrqControl(0);
-    CHECK(mode==0xae && !packet_pos);return action;
+    U action;keys=held;clock_value=time;mode=0xaf;action=SlotEd_IrqControl(0);
+    CHECK(mode==0xaf && !packet_pos);
+    /* The hardware completes the queued packet after the poll has returned.
+       No MCU status spin or immediate state readback may be required. */
+    if(pending){values[0]=pending_state;pending=0;}
+    mode=0xae;return action;
 }
 __attribute__((dllexport)) int run_tests(void)
 {
@@ -44,14 +49,14 @@ __attribute__((dllexport)) int run_tests(void)
     for(key=1;key<=512;key<<=1){
         values[0]=0;values[1]=key;values[2]=key==1?12:3;
         for(cycle=0;cycle<4;cycle++){
-            CHECK(poll(values[2],100)==1 && values[0]==2);
+            CHECK(poll(values[2],100)==1 && values[0]==0xa2);
             CHECK(!poll(values[2],3200));CHECK(!poll(0,3201) && !values[0]);
         }
         start=0xfffffff0u;
         CHECK(!poll(key,start));old_packets=packets;
         for(i=0;i<200;i++)CHECK(!poll(key,start+2999));
         CHECK(packets==old_packets); /* no writes/polls accelerate elapsed time */
-        CHECK(poll(key,start+3000)==2 && values[0]==3);
+        CHECK(poll(key,start+3000)==2 && values[0]==2);
         CHECK(!poll(0,start+3001) && !values[0]);
         CHECK(!poll(key,10000));CHECK(!poll(0,12000));
         CHECK(!poll(key,13000));CHECK(!poll(key,15999));CHECK(poll(key,16000)==2);
