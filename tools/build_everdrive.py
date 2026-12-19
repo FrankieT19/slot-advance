@@ -210,7 +210,7 @@ SECTIONS {
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',
             'base_commit':'a2a2fe9e0e620d07313c6212934198cb0b4fefdb','hardware_tested':False}
     (work/'build.json').write_text(json.dumps(report,indent=2)+'\n')
-    archive=output.with_suffix('.zip')
+    archive=output.parent/(output.name+'.zip')
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for path in output.rglob('*'):
             package.write(path,path.relative_to(output))

@@ -241,8 +241,10 @@ mode 0xae before returning to ROM. The builder rejects header instructions
 that unlock the registers; the wrapper fixture now checks locked mode on
 entry to its RAM-resident controller. Earlier fixtures executed the header
 from console RAM and did not model the cartridge bus/register overlay.
-The busy guard also moves inside MICC. This ordering change still needs
-physical confirmation; it is not a verified explanation of the hardware fault.
+The busy guard also moves inside MICC. The user confirmed that this build
+works on the Pro; it is the basis for the EverDrive-only v1.3.1 release.
+That result supports the ordering change without proving the exact bus-level
+cause of the earlier failure.
 
 Software checks include 1,200 short taps, asynchronous state visibility,
 no controller status spins, native tail handoff in IRQ/system contexts,

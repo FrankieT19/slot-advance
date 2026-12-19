@@ -6,13 +6,13 @@ Cartridge carousels for GBA, GB and GBC, with label artwork, cartridge colours, 
 
 ## Install
 
-Download the ZIP for your cartridge from the [v1.3 release](https://github.com/FrankieT19/slot-advance/releases/tag/v1.3).
+Download the ZIP for your cartridge below. The latest EverDrive Pro version is v1.3.1; the EZ-FLASH builds remain on v1.3.
 
 | Cartridge | Download |
 | --- | --- |
 | EZ-FLASH Omega | [Omega ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3/slot-advance-v1.3-omega.zip) |
 | Original Omega DE, Rev A / Rev B | [Omega DE ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3/slot-advance-v1.3-omega-de.zip) |
-| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3/slot-advance-v1.3-everdrive-pro.zip) |
+| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3.1/slot-advance-v1.3.1-everdrive-pro.zip) |
 
 The newer DE B / EZODE-B and EverDrive GBA Mini / X5 are not supported.
 
