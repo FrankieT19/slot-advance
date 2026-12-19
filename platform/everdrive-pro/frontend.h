@@ -558,7 +558,7 @@ static void Slot_ShowAbout(void)
     Slot_About();
 #ifdef SLOT_ED_TEST_BUILD
     Slot_Centred(slot_ed_running_firmware_test==SLOT_ED_TEST_BUILD_ID?
-        "IRQ test 4: firmware OK":"IRQ test 4: FW mismatch",128,slot_theme==2?0x1084:0x7fff);
+        "IRQ test 5: firmware OK":"IRQ test 5: FW mismatch",128,slot_theme==2?0x1084:0x7fff);
 #endif
     Slot_Present();
     while(1) {

@@ -78,6 +78,8 @@ gba_crt0%O%s crti%O%s crtbegin%O%s
     run([binary/'arm-none-eabi-objcopy.exe','-O','binary','-j','.text',irq_obj,irq_bin],'native-hotkeys-copy.log')
     template=irq_bin.read_bytes()
     if len(template)!=0x9c:raise RuntimeError('Unexpected native IRQ header allocation')
+    if bytes.fromhex('af20a0e3') in template or bytes.fromhex('ad20a0e3') in template:
+        raise RuntimeError('Game-ROM IRQ header must not unlock cartridge registers')
     control_literal=template.index((0x0880049d).to_bytes(4,'little'))
     if 0x7c<=control_literal<0x8c:
         raise RuntimeError('IRQ controller literal overlaps unlocked cartridge registers')
@@ -197,7 +199,7 @@ SECTIONS {
     (output/'README.txt').write_text(guide('everdrive-pro',version),encoding='utf-8',newline='\n')
     if args.diagnostics:
         with (output/'README.txt').open('a',encoding='utf-8') as out:
-            out.write('\nLOCAL IRQ TEST 4\nAfter installing the EFU, open Settings > About. The extra line should\nsay IRQ test 4: firmware OK. If it says FW mismatch, the frontend could\nnot confirm the matching firmware bridge. Reinstall the EFU and restart\nbefore testing the in-game controls.\n')
+            out.write('\nLOCAL IRQ TEST 5\nAfter installing the EFU, open Settings > About. The extra line should\nsay IRQ test 5: firmware OK. If it says FW mismatch, the frontend could\nnot confirm the matching firmware bridge. Reinstall the EFU and restart\nbefore testing the in-game controls.\n')
     shutil.copy2(platform/'vendor/LICENSE',card/'LICENSE.txt')
     (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],

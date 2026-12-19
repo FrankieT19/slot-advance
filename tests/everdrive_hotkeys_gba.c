@@ -13,7 +13,16 @@ static volatile unsigned next_action;
 static unsigned checks;
 static volatile unsigned forwards,controls,expected_forwards;
 #define CHECK(x) do{checks++;if(!(x)){result[0]=0xbad;result[1]=__LINE__;for(;;){}}}while(0)
-static __attribute__((target("thumb"),noinline)) unsigned sample(unsigned unused){CHECK(unused==0x04000000 && forwards+1==expected_forwards);controls++;return next_action;}
+static __attribute__((target("thumb"),section(".iwram"),noinline)) unsigned sample(unsigned unused)
+{
+    CHECK(unused==0x04000000 && forwards+1==expected_forwards);
+    CHECK(*(volatile unsigned short*)0x0200008e==0xae);
+    *(volatile unsigned short*)0x0200008e=0xaf;
+    if(*(volatile unsigned short*)0x02000084&1){
+        *(volatile unsigned short*)0x0200008e=0xae;return 0;
+    }
+    controls++;*(volatile unsigned short*)0x0200008e=0xae;return next_action;
+}
 static void game_irq(void)
 {
     unsigned psr;__asm__ volatile("mrs %0,cpsr":"=r"(psr));

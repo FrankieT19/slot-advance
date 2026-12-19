@@ -13,21 +13,17 @@ SlotEd_IrqTemplate:
     add r1,r1,#0xff00
     @ Preserve the native IRQ contract: keep the caller's mode/stack and
     @ forward to the original game handler through the final tail jump.
-    push {r3,r12,lr}
     mov r1,#0x08000000
-    mov r2,#0xaf
-    strh r2,[r1,#0x8e]
-    @ Never wait for the MCU in a game IRQ. A later IRQ retries once idle.
-    ldrh r2,[r1,#0x84]
-    tst r2,#1
-    movne r0,#0
-    bne 1f
-    mov r0,#0x04000000
-    ldr r1,=0x0880049d
-    bl .Lcall_r1
-1:  mov r1,#0x08000000
     mov r2,#0xae
     strh r2,[r1,#0x8e]
+    @ Keep registers locked while executing from the game-ROM header.
+    @ The controller opens them only after entering the MICC window.
+    push {r3,r12,lr}
+    mov r0,#0x04000000
+    ldr r1,=0x0880049d
+    adr lr,1f
+    bx r1
+1:
     pop {r3,r12,lr}
     cmp r0,#0
 .global SlotEd_IrqNoCheatsBranch
@@ -39,7 +35,6 @@ SlotEd_IrqNoCheatsBranch:
     cmp r0,#0
     addeq r1,r1,#0x600       @ normal poll: run native cheats if enabled
     mov r0,#0x04000000
-.Lcall_r1:
     bx r1                   @ menu/return: native capture at +0
 2:  pop {lr}
 3:  mov r1,#0x08000000

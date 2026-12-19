@@ -17,6 +17,8 @@ extern U SlotEd_TestKeys(void);
 #define WRITE(reg,value) SlotEd_TestWrite(reg,value)
 #define CONFIG(index) SlotEd_TestConfig(index)
 #define KEYS(io) SlotEd_TestKeys()
+#define CONTROL_READ(reg) READ(reg)
+#define CONTROL_WRITE(reg,value) WRITE(reg,value)
 extern void SlotEd_TestExitFade(U io);
 #define EXIT_FADE(io) SlotEd_TestExitFade(io)
 #else
@@ -24,8 +26,10 @@ extern void SlotEd_TestExitFade(U io);
 #define WRITE(reg,value) (ed[reg]=(value))
 #define CONFIG(index) (((const volatile U*)SLOT_ED_IRQ_STATE_ADDRESS)[index])
 #define KEYS(io) (~*(volatile H*)((io)+0x130)&1023)
+#define CONTROL_READ(reg) regs[reg]
+#define CONTROL_WRITE(reg,value) (regs[reg]=(value))
 /* All fade instructions stay in MICC. No menu-bank code is needed while
-   the game frame is still visible. The normal IRQ wrapper owns CMODE. */
+   the game frame is still visible; register unlocking stays in MICC too. */
 static __attribute__((noinline,noclone)) void exit_fade(U io)
 {
     volatile H *gpu=(volatile H*)io;
@@ -54,23 +58,34 @@ static __attribute__((noinline)) void commit(U state)
     U i;
     for(i=0;i<sizeof(write_command);i++)WRITE(0,write_command[i]);
     for(i=0;i<4;i++)WRITE(0,(state>>(i*8))&255);
-    /* FIFO packets are complete before returning. The wrapper checks MCU
+    /* FIFO packets are complete before returning. The controller checks MCU
        idle before polling again; no key transition blocks the game's IRQ. */
 }
 U SlotEd_IrqControl(U io)
 {
+#ifndef SLOT_ED_IRQ_TEST
+    /* Keep a single register base rather than separate absolute literals;
+       the full guarded controller/fade must fit the native MICC slack. */
+    volatile H *regs=ed;__asm__ volatile("" : "+r"(regs));
+#endif
     U held=KEYS(io),hold,menu,state,next,action=0;
+    CONTROL_WRITE(7,SLOT_ED_IRQ_OPEN_GAME);
+    if(CONTROL_READ(2)&1)goto done;
     state=CONFIG(0);next=state;hold=CONFIG(1);menu=CONFIG(2);
     if((state&3)>=2){if(!(held&(hold|menu)))next=0;}
     else if((held&menu)==menu){next=0xa2;action=1;}
     else if(!(held&hold))next=0;
     else{
-        U clock=0,i;WRITE(3,0);
-        for(i=0;i<4;i++)clock|=(U)READ(3)<<(i*8);
+        U clock;CONTROL_WRITE(3,0);
+        /* 16-bit milliseconds cover the three-second hold, including wrap.
+           Each new read resets the SDK timer latch's byte index. */
+        clock=CONTROL_READ(3);clock|=(U)CONTROL_READ(3)<<8;
         if(!state)next=(clock<<2)|1;
-        else if(((clock-(state>>2))&0x3fffffff)>=3000){next=2;action=2;}
+        else if((H)(clock-(state>>2))>=3000){next=2;action=2;}
     }
     if(next!=state)commit(next);
     if(action==2)EXIT_FADE(io);
+done:
+    CONTROL_WRITE(7,SLOT_ED_IRQ_LOCK_GAME);
     return action;
 }

@@ -2,13 +2,14 @@
 #include "../platform/everdrive-pro/native_hotkey_runtime.c"
 static U values[3],keys,clock_value,timer_index,mode,packets,packet_pos,checks,failed,fade_calls;
 static U pending_state,pending;
+static U mcu_busy,status_reads;
 static B packet[26];
 #define CHECK(x) do{checks++;if(!(x))failed++;}while(0)
 H SlotEd_TestRead(U reg)
 {
     CHECK(mode==0xaf);
-    if(reg==3)return (clock_value>>(timer_index++*8))&255;
-    if(reg==2){CHECK(0);return 0xa0;} /* Never spin on MCU completion here. */
+    if(reg==3){CHECK(timer_index<2);return (clock_value>>(timer_index++*8))&255;}
+    if(reg==2){CHECK(!packet_pos && !pending);status_reads++;return mcu_busy;}
     CHECK(0);return 0;
 }
 void SlotEd_TestWrite(U reg,H value)
@@ -36,8 +37,8 @@ void SlotEd_TestExitFade(U io)
 }
 static U poll(U held,U time)
 {
-    U action;keys=held;clock_value=time;mode=0xaf;action=SlotEd_IrqControl(0);
-    CHECK(mode==0xaf && !packet_pos);
+    U action,before=status_reads;keys=held;clock_value=time;mode=0xae;action=SlotEd_IrqControl(0);
+    CHECK(mode==0xae && !packet_pos && status_reads==before+1);
     /* The hardware completes the queued packet after the poll has returned.
        No MCU status spin or immediate state readback may be required. */
     if(pending){values[0]=pending_state;pending=0;}
@@ -76,6 +77,10 @@ __attribute__((dllexport)) int run_tests(void)
         }
     }
     CHECK(fade_calls==20);
+    values[0]=0;values[1]=4;values[2]=12;mcu_busy=1;old_packets=packets;
+    CHECK(!poll(4,1000) && !values[0]);CHECK(!poll(12,1001) && !values[0]);
+    CHECK(packets==old_packets);
+    mcu_busy=0;CHECK(poll(12,1002)==1 && values[0]==0xa2);poll(0,1003);
     return failed;
 }
 __attribute__((dllexport)) U check_count(void){return checks;}

@@ -174,8 +174,10 @@ GBA keeps the stock IRQ patch database, NORMAL launch mode, native context
 capture, cheat interpreter, menu and Exit Game save handling. The 156-byte
 header hook keeps the established final tail jump to the original game IRQ.
 It never forces a CPU mode or calls the game handler as a subroutine. It
-opens game/MICC mode 0xaf and reads the MCU busy flag. Busy skips the
-controller without spinning; idle calls the Thumb controller at MICC +0x49c.
+opens game/MICC mode 0xae with registers locked, then calls the Thumb
+controller at MICC +0x49c. Only inside MICC does the controller unlock the
+registers with mode 0xaf and read the MCU busy flag. Busy skips the work
+without spinning; every return from the controller restores mode 0xae.
 Native cheats keep their original +0x600 allocation and run on the normal
 poll path. The header restores mode 0xaa and the original IRQ return LR, then hands
 off to the game handler exactly once, with the entry mode/stack unchanged. The original combo-installer operands remain at +0x10.
@@ -191,8 +193,9 @@ Hold start, release, menu and exit transitions enqueue complete 26-byte MCU
 FCI packets to update the state word at 0x088505f4. There is no completion
 spin in the game IRQ and no write on an unchanged poll. The next IRQ retries
 only when the MCU is idle, so queued state is visible before it is polled
-again. The held timestamp still uses the latched millisecond clock, with
-explicit wrap handling and a 3000 ms threshold. The chord has priority.
+again. The held timestamp uses the low 16 bits of the latched millisecond
+clock, with unsigned 16-bit subtraction across wrap and a 3000 ms threshold.
+The chord has priority.
 Idle is 0, held timestamps have tag 1, menu/release-gate is 0xa2 and exit is 2.
 
 The native capture's redundant immediate-DMA poll and blank-value load are
@@ -220,22 +223,31 @@ a separate menu-ROM fade stage and no menu-bank switch before the fade.
 The installed native blank selector and early CRT gate keep capture/reboot
 black; the frontend uses its existing fade-in and cartridge eject replay.
 
-The local IRQ test 4 includes an optional diagnostic About line. Its bridge
+The local IRQ test 5 includes an optional diagnostic About line. Its bridge
 writes a build marker before launching the frontend; the frontend reads and
 consumes it. About reports firmware OK only when the matching bridge supplied
 the marker. A missing marker reports FW mismatch. Normal builds omit this diagnostic.
 Build with `--diagnostics` only for a local test package.
 
 IRQ test 3 had forced IRQ mode after invoking the game handler as a
-subroutine. A new system-mode entry fixture reproduces its lost-stack/launch
-failure. IRQ test 4 restores the original tail handoff and removes that mode
-write. Both IRQ- and system-mode entry fixtures now finish and check the
-mode received by the game handler. This is a launch regression fix; the
-non-blocking MCU protocol and in-MICC fade are retained.
+subroutine. A system-mode entry fixture reproduces a lost-stack failure.
+IRQ test 4 restored the original tail handoff and removed that mode write,
+but the user confirmed that IRQ4 was installed and games still white-screened.
+That software correction was insufficient on hardware.
+
+IRQ test 5 restores the register-unlock ordering used by the last build that
+loaded games: mode 0xae in the ROM header, mode 0xaf only inside MICC, and
+mode 0xae before returning to ROM. The builder rejects header instructions
+that unlock the registers; the wrapper fixture now checks locked mode on
+entry to its RAM-resident controller. Earlier fixtures executed the header
+from console RAM and did not model the cartridge bus/register overlay.
+The busy guard also moves inside MICC. This ordering change still needs
+physical confirmation; it is not a verified explanation of the hardware fault.
 
 Software checks include 1,200 short taps, asynchronous state visibility,
-no controller status spins, native tail handoff in IRQ/system contexts, busy-MCU bypass with
-and without cheats, repeated menu use and the timer boundary. The fade test
+no controller status spins, native tail handoff in IRQ/system contexts,
+locked-register controller entry, busy-MCU bypass with and without cheats,
+repeated menu use and the 16-bit timer boundary. The fade test
 executes the unmodified production MICC fade binary and the actual installed
 blank-selector instructions in mGBA: mode 3/4, windows, active HBlank DMA,
 continuous black hold and shared frontend fade-in. It separately checks the
