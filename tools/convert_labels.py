@@ -51,6 +51,9 @@ class Shell:
 def key(s: str) -> str:
     return unicodedata.normalize('NFC', s)
 
+def hidden(name: str) -> bool:
+    """macOS metadata is not artwork: .DS_Store, ._resource forks and __MACOSX."""
+    return any((p.startswith('.') and p not in ('.', '..')) or p.casefold() == '__macosx' for p in PurePosixPath(name).parts)
 
 def parse_ini(data: bytes) -> dict[str, str]:
     text = data.decode('utf-8-sig')
@@ -100,6 +103,8 @@ class Input:
                 if not entry.is_file() or entry.is_symlink():
                     continue
                 name = entry.relative_to(path).as_posix()
+            if hidden(name):
+                continue
             if any(p == '..' for p in PurePosixPath(name).parts) or name.startswith('/') or ':' in name:
                 raise ValueError(f'Unsafe input path: {name}')
             n = key(name).casefold()
