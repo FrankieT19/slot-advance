@@ -2,7 +2,7 @@
 import colorsys,json,math,queue,sys,threading
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk,filedialog,messagebox
+from tkinter import ttk,filedialog,messagebox,font as tkfont
 from PIL import Image,ImageTk
 from theme_model import (Preview,RESOURCES,MODELS,BLACK,WHITE,SIZE,HEADER,build_theme,
     decode_pixels,load_image,parse_colour,detect_model,save_to_card)
@@ -44,23 +44,29 @@ class ColourWheel(tk.Toplevel):
     def bright(self,_):self.v=self.brightness.get()/100;self.draw()
     def from_hex(self,_=None):
         try:self.h,self.s,self.v=colorsys.rgb_to_hsv(*(v/255 for v in parse_colour(self.hex.get())))
-        except ValueError:return
+        except ValueError:return False
         self.brightness.set(self.v*100);self.draw()
-    def accept(self):self.from_hex();self.accepted=True;self.destroy()
+        return True
+    def accept(self):
+        if not self.from_hex():
+            messagebox.showerror('Invalid colour','Enter six hexadecimal digits, such as #426980.',parent=self);return
+        self.accepted=True;self.destroy()
     def cancel(self):self.changed(self.original);self.destroy()
 
 class ThemeStudio:
     def __init__(self,root):
-        self.root=root;root.title('slot. advance Theme Studio');root.geometry(f'1100x{max(690,min(820,root.winfo_screenheight()-90))}');root.minsize(1040,690)
+        self.root=root;root.title('slot. advance Theme Studio')
         style=ttk.Style(root)
         if 'vista' in style.theme_names():style.theme_use('vista')
         style.configure('Title.TLabel',font=('Segoe UI',22,'bold'));style.configure('Step.TLabel',font=('Segoe UI',11,'bold'))
-        style.configure('Muted.TLabel',foreground='#666666');style.configure('TButton',padding=(9,6))
+        style.configure('Muted.TLabel',foreground='#666666');style.configure('TButton',padding=(10,4))
+        ui_font=tkfont.nametofont('TkDefaultFont')
+        panel_width=max(300,ui_font.measure('Include the firmware update')+44)
         self.preview=Preview();self.jobs=queue.Queue();self.pending=None;self.busy=False;self.data=None
         stock=json.loads((RESOURCES/'stock.json').read_text());self.image=Image.new('RGB',SIZE)
         from theme_model import rgb555
         self.image.putdata([rgb555(v) for v in stock['background']])
-        self.name=tk.StringVar(value='Original wood background');self.info=tk.StringVar(value='Images are converted to 240 Ã— 160 automatically.')
+        self.name=tk.StringVar(value='Original wood background');self.info=tk.StringVar(value='Images are converted to 240 x 160 automatically.')
         self.preserve=tk.BooleanVar(value=True);self.tint=tk.StringVar(value=BLACK);self.colour_choice=tk.StringVar(value='Black')
         self.model=tk.StringVar(value='EZ-FLASH Omega');self.card=tk.StringVar();self.copy_update=tk.BooleanVar(value=True)
         self.skeuo=tk.BooleanVar(value=True);self.chunky=tk.BooleanVar(value=False);self.titles=tk.BooleanVar(value=False);self.screen=tk.StringVar(value='Home')
@@ -69,45 +75,52 @@ class ThemeStudio:
         ttk.Label(outer,text='slot. advance',style='Title.TLabel').pack(anchor='w')
         ttk.Label(outer,text='Theme Studio',font=('Segoe UI',11),style='Muted.TLabel').pack(anchor='w',pady=(0,20))
         columns=ttk.Frame(outer);columns.pack(fill='both',expand=True);columns.columnconfigure(1,weight=1);columns.rowconfigure(0,weight=1)
-        left=ttk.Frame(columns,width=280);left.grid(row=0,column=0,sticky='nsew',padx=(0,24));left.grid_propagate(False)
+        left=ttk.Frame(columns);left.grid(row=0,column=0,sticky='nsew',padx=(0,24))
+        left.columnconfigure(0,weight=1,minsize=panel_width)
+        self.left_panel=left
         row=0
         def label(text):
             nonlocal row
-            ttk.Label(left,text=text,style='Step.TLabel').grid(row=row,column=0,sticky='w',pady=(0 if row==0 else 22,8));row+=1
+            ttk.Label(left,text=text,style='Step.TLabel').grid(row=row,column=0,sticky='w',pady=(0 if row==0 else 16,8));row+=1
         label('1. Background')
-        ttk.Button(left,text='Choose imageâ€¦',command=self.choose_image).grid(row=row,column=0,sticky='ew');row+=1
-        ttk.Label(left,textvariable=self.name,wraplength=265).grid(row=row,column=0,sticky='w',pady=(8,4));row+=1
+        ttk.Button(left,text='Choose image...',command=self.choose_image).grid(row=row,column=0,sticky='ew');row+=1
+        ttk.Label(left,textvariable=self.name,wraplength=panel_width).grid(row=row,column=0,sticky='w',pady=(8,4));row+=1
         ttk.Checkbutton(left,text='Keep image proportions',variable=self.preserve,command=self.schedule).grid(row=row,column=0,sticky='w');row+=1
-        ttk.Label(left,text='On: centred crop. Off: stretch to fill.',style='Muted.TLabel',wraplength=265).grid(row=row,column=0,sticky='w',pady=(4,0));row+=1
+        ttk.Label(left,text='On: centred crop. Off: stretch to fill.',style='Muted.TLabel',wraplength=panel_width).grid(row=row,column=0,sticky='w',pady=(4,0));row+=1
         label('2. Slot colour')
         colours=ttk.Frame(left);colours.grid(row=row,column=0,sticky='ew');row+=1
         for name in ('Black','White','Custom'):
             ttk.Radiobutton(colours,text=name,value=name,variable=self.colour_choice,command=self.choose_colour).pack(side='left',padx=(0,12))
-        self.swatch=tk.Canvas(left,height=24,highlightthickness=1,highlightbackground='#cccccc',bg=BLACK)
+        self.swatch=tk.Canvas(left,width=1,height=24,highlightthickness=1,highlightbackground='#cccccc',bg=BLACK)
         self.swatch.grid(row=row,column=0,sticky='ew',pady=(10,0));self.swatch.bind('<Button-1>',lambda _:self.open_colour());row+=1
         label('3. Save to your card')
         ttk.Label(left,text='Cartridge',style='Muted.TLabel').grid(row=row,column=0,sticky='w');row+=1
-        self.model_box=ttk.Combobox(left,textvariable=self.model,values=list(MODELS),state='readonly',width=29)
+        self.model_box=ttk.Combobox(left,textvariable=self.model,values=list(MODELS),state='readonly',width=1)
         self.model_box.grid(row=row,column=0,sticky='ew',pady=(4,10));self.model_box.bind('<<ComboboxSelected>>',lambda _:self.model_changed());row+=1
-        self.picker=ttk.Button(left,text='Select SD cardâ€¦',command=self.choose_card);self.picker.grid(row=row,column=0,sticky='ew');row+=1
-        ttk.Entry(left,textvariable=self.card,width=29,state='readonly').grid(row=row,column=0,sticky='ew',pady=(5,8));row+=1
+        self.picker=ttk.Button(left,text='Select SD card...',command=self.choose_card);self.picker.grid(row=row,column=0,sticky='ew');row+=1
+        ttk.Entry(left,textvariable=self.card,width=1,state='readonly').grid(row=row,column=0,sticky='ew',pady=(5,8));row+=1
         ttk.Checkbutton(left,text='Include the firmware update',variable=self.copy_update).grid(row=row,column=0,sticky='w');row+=1
-        ttk.Label(left,text='Needed once to add Custom appearance.',style='Muted.TLabel',wraplength=265).grid(row=row,column=0,sticky='w',pady=(4,9));row+=1
+        ttk.Label(left,text='Needed once to add Custom appearance.',style='Muted.TLabel',wraplength=panel_width).grid(row=row,column=0,sticky='w',pady=(4,9));row+=1
         self.save=ttk.Button(left,text='Save to SD card',command=self.save_card);self.save.grid(row=row,column=0,sticky='ew')
         right=ttk.Frame(columns);right.grid(row=0,column=1,sticky='nsew')
         controls=ttk.Frame(right);controls.pack(fill='x',pady=(0,10))
         ttk.Label(controls,text='Preview',style='Step.TLabel').pack(side='left')
         ttk.Checkbutton(controls,text='Skeuomorphic',variable=self.skeuo,command=self.schedule).pack(side='right')
-        self.canvas=tk.Canvas(right,width=720,height=320,highlightthickness=1,highlightbackground='#cccccc',bg='#e7e7e7')
+        self.canvas=tk.Canvas(right,width=480,height=320,highlightthickness=1,highlightbackground='#cccccc',bg='#e7e7e7')
         self.canvas.pack(fill='both',expand=True);self.image_item=self.canvas.create_image(0,0,anchor='nw');self.canvas.bind('<Configure>',lambda _:self.draw_preview())
         options=ttk.Frame(right);options.pack(fill='x',pady=(12,0))
         for name in ('Home','Settings'):ttk.Radiobutton(options,text=name,value=name,variable=self.screen,command=self.schedule).pack(side='left',padx=(0,12))
         self.font_check=ttk.Checkbutton(options,text='Chunky font',variable=self.chunky,command=self.schedule);self.font_check.pack(side='right')
         self.title_check=ttk.Checkbutton(options,text='Game titles',variable=self.titles,command=self.schedule);self.title_check.pack(side='right',padx=10)
-        ttk.Label(right,text='240 Ã— 160 pixels at whole-number zoom. Drawn by the firmware renderer.',style='Muted.TLabel').pack(anchor='center',pady=(10,0))
+        ttk.Label(right,text='Exact 240 x 160 preview. Whole-number zoom.',style='Muted.TLabel').pack(anchor='center',pady=(10,0))
         footer=ttk.Frame(outer);footer.pack(fill='x',pady=(15,0))
-        self.progress=ttk.Progressbar(footer,mode='indeterminate');self.progress.pack(fill='x',pady=(0,7))
+        self.progress=ttk.Progressbar(footer,mode='determinate');self.progress.pack(fill='x',pady=(0,7))
         ttk.Label(footer,textvariable=self.status,wraplength=1010).pack(anchor='w')
+        root.update_idletasks()
+        minimum_width=max(940,root.winfo_reqwidth())
+        minimum_height=max(650,root.winfo_reqheight()+8)
+        root.minsize(minimum_width,minimum_height)
+        root.geometry(f'{max(1100,minimum_width)}x{max(760,minimum_height)}')
         self.schedule();root.after(70,self.poll)
         root.protocol('WM_DELETE_WINDOW',self.close)
     def close(self):
@@ -146,7 +159,7 @@ class ThemeStudio:
     def choose_image(self):
         path=filedialog.askopenfilename(parent=self.root,title='Choose a background',filetypes=[('Images','*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff'),('All files','*.*')])
         if not path:return
-        self.set_busy(True,'Loading backgroundâ€¦')
+        self.set_busy(True,'Loading background...')
         def work():
             try:self.jobs.put(('image',load_image(path),Path(path).name))
             except Exception as e:self.jobs.put(('error','Could not open that image. Try a PNG, JPEG, WebP or BMP.\n\n'+str(e)))
@@ -166,8 +179,8 @@ class ThemeStudio:
     def set_busy(self,busy,text):
         self.busy=busy;self.status.set(text)
         for widget in (self.save,self.picker):widget.configure(state='disabled' if busy else 'normal')
-        if busy:self.progress.start(12)
-        else:self.progress.stop()
+        if busy:self.progress.configure(mode='indeterminate');self.progress.start(12)
+        else:self.progress.stop();self.progress.configure(mode='determinate',value=0)
     def save_card(self):
         if self.busy:return
         if not self.card.get():self.choose_card()
@@ -176,7 +189,7 @@ class ThemeStudio:
         self.refresh()
         if self.data is None:return
         data=self.data;card=self.card.get();model=self.model.get();update=self.copy_update.get()
-        self.set_busy(True,'Saving your themeâ€¦')
+        self.set_busy(True,'Saving your theme...')
         def work():
             try:save_to_card(card,data,model,update);self.jobs.put(('saved',model,update))
             except Exception as e:self.jobs.put(('error',str(e)))
@@ -185,13 +198,16 @@ class ThemeStudio:
         try:
             while True:
                 event=self.jobs.get_nowait()
-                if event[0]=='image':self.image=event[1];self.name.set(event[2]);self.set_busy(False,'Background loaded. Choose your slot colour.');self.schedule()
+                if event[0]=='image':
+                    self.image=event[1];name=event[2]
+                    self.name.set(name if len(name)<=48 else name[:24]+'...'+name[-21:])
+                    self.set_busy(False,'Background loaded. Choose your slot colour.');self.schedule()
                 elif event[0]=='error':self.set_busy(False,'Could not finish. Your existing games and saves are unchanged.');messagebox.showerror('slot. advance Theme Studio',event[1],parent=self.root)
                 elif event[0]=='saved':
                     _,model,update=event
-                    next_step='Restart the GBA and choose Settings â†’ Appearance â†’ Custom.'
+                    next_step='Restart the GBA and choose Settings > Appearance > Custom.'
                     if update:
-                        next_step=('Install slot-advance-pro.efu through Settings â†’ EverDrive menu, then restart.' if model=='EverDrive GBA Pro' else 'Restart the GBA holding R and follow the kernel update instructions.')+' Then choose Settings â†’ Appearance â†’ Custom.'
+                        next_step=('Install slot-advance-pro.efu through Settings > EverDrive menu, then restart.' if model=='EverDrive GBA Pro' else 'Restart the GBA holding R and follow the kernel update instructions.')+' Then choose Settings > Appearance > Custom.'
                     self.set_busy(False,'Saved. Safely eject the card. '+next_step)
                     messagebox.showinfo('Theme saved','Your custom theme is ready.\n\nSafely eject the card.\n\n'+next_step,parent=self.root)
         except queue.Empty:pass

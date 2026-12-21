@@ -8,6 +8,7 @@ def main():
     p.add_argument('--bundler-path',type=Path,default=ROOT/'work/theme-tool/bundler')
     p.add_argument('--tcl-library',type=Path,default=ROOT/'../tcl-runtime/tcl8.6')
     p.add_argument('--pro-package',type=Path,default=ROOT/'../../outputs/slot-advance-v1.4-everdrive-pro-local')
+    p.add_argument('--output',type=Path,default=ROOT/'../../outputs/slot-advance-theme-studio-local.exe')
     a=p.parse_args();work=ROOT/'work/theme-tool';resources=work/'resources';hashes={}
     families={'omega':[(ROOT/'release/omega/ezkernel.bin','ezkernel.bin')],
               'omega-de':[(ROOT/'release/omega-de/ezkernelnew.bin','ezkernelnew.bin')],
@@ -36,7 +37,7 @@ def main():
     args+=[str(ROOT/'tools/theme_app.py')]
     with (work/'app-build.log').open('w',encoding='utf-8') as log:result=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT)
     if result.returncode:raise SystemExit('Application build failed; see '+str(work/'app-build.log'))
-    output=ROOT/'../../outputs/slot-advance-theme-studio-local.exe';shutil.copy2(work/'dist/slot-advance-theme-studio.exe',output)
+    output=a.output.resolve();output.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(work/'dist/slot-advance-theme-studio.exe',output)
     report={'file':str(output.resolve()),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest(),'firmware':hashes,'one_file':True,'network_required':False,'compiler_required':False}
     (work/'app-build.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

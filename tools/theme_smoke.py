@@ -21,6 +21,12 @@ def run(root,app_class,destination):
             if not widget.winfo_manager():continue
             x=widget.winfo_rootx()-root.winfo_rootx();y=widget.winfo_rooty()-root.winfo_rooty()
             assert x>=0 and y>=0 and x+widget.winfo_width()<=root.winfo_width()+1 and y+widget.winfo_height()<=root.winfo_height()+1,(widget,x,y,widget.winfo_width(),widget.winfo_height(),root.winfo_width(),root.winfo_height())
+            parent=widget.master;x,y=widget.winfo_x(),widget.winfo_y()
+            assert x>=0 and y>=0 and x+widget.winfo_width()<=parent.winfo_width()+1 and y+widget.winfo_height()<=parent.winfo_height()+1,('parent clipping',widget,x,y,widget.winfo_width(),widget.winfo_height(),parent.winfo_width(),parent.winfo_height())
+            if widget.winfo_class() in ('TButton','TCheckbutton','TRadiobutton'):
+                assert widget.winfo_width()>=widget.winfo_reqwidth(),('control text clipped',widget)
+            if widget.winfo_class() in ('TButton','TLabel','TCheckbutton','TRadiobutton'):
+                assert str(widget.cget('text')).isascii(),('garbled control text',widget,widget.cget('text'))
         layouts.append([root.winfo_width(),root.winfo_height()])
     renders=0;cards=0
     for model in MODELS:
@@ -41,5 +47,5 @@ def run(root,app_class,destination):
             assert (card/'USERNAME.TXT').read_text()=='Tester' and (card/'example.sav').read_bytes()==b'USER SAVE'
             cards+=1
     root.withdraw();root.destroy()
-    report={'status':'pass','window_sizes':layouts,'all_controls_within_window':True,'renders':renders,'firmware_install_targets':cards,'standalone':True,'visible_window':False}
+    report={'status':'pass','window_sizes':layouts,'all_controls_within_window':True,'all_controls_within_parent':True,'button_text_unclipped':True,'ui_text_ascii_safe':True,'renders':renders,'firmware_install_targets':cards,'standalone':True,'visible_window':False}
     Path(destination).write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
