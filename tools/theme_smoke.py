@@ -42,10 +42,22 @@ def run(root,app_class,destination):
             card=Path(folder);(card/'Games/GBA').mkdir(parents=True)
             (card/'USERNAME.TXT').write_text('Tester');(card/'example.sav').write_bytes(b'USER SAVE')
             from theme_model import save_to_card
-            save_to_card(card,app.data,model,True)
+            # Existing installers and firmware must remain byte-for-byte intact.
+            originals={'ezkernel.bin':b'OMEGA FIRMWARE','ezkernelnew.bin':b'DE FIRMWARE',
+                       'slot-advance-pro.efu':b'PRO FIRMWARE','SLOTADV/FRONTEND.BIN':b'PRO FRONTEND'}
+            for name,data in originals.items():
+                path=card/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+            before={p.relative_to(card):p.read_bytes() for p in card.rglob('*') if p.is_file()}
+            save_to_card(card,app.data)
+            after={p.relative_to(card):p.read_bytes() for p in card.rglob('*') if p.is_file()}
+            assert set(after)-set(before)=={THEME_PATH}
+            assert all(after[name]==data for name,data in before.items())
             assert (card/THEME_PATH).read_bytes()==app.data
             assert (card/'USERNAME.TXT').read_text()=='Tester' and (card/'example.sav').read_bytes()==b'USER SAVE'
             cards+=1
+    assert not hasattr(app,'copy_update')
+    if getattr(__import__('sys'),'frozen',False):
+        assert not (RESOURCES/'firmware').exists() and not (RESOURCES/'firmware.json').exists()
     root.withdraw();root.destroy()
-    report={'status':'pass','window_sizes':layouts,'all_controls_within_window':True,'all_controls_within_parent':True,'button_text_unclipped':True,'ui_text_ascii_safe':True,'renders':renders,'firmware_install_targets':cards,'standalone':True,'visible_window':False}
+    report={'status':'pass','window_sizes':layouts,'all_controls_within_window':True,'all_controls_within_parent':True,'button_text_unclipped':True,'ui_text_ascii_safe':True,'renders':renders,'theme_save_targets':cards,'firmware_bundled':False,'only_theme_file_written':True,'standalone':True,'visible_window':False}
     Path(destination).write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')

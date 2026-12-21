@@ -10,17 +10,14 @@ no Python, compiler or internet connection is needed.
 3. Choose a black, white or custom slot colour. Use the **Skeuomorphic** checkbox
    to preview either cartridge and slot style. The two styles share the tint.
 4. Select your cartridge and the top level of its SD card. Click **Save to SD card**.
-5. The first time, leave **Include the firmware update** checked. Safely eject
-   the card and install that update:
-   - **Omega / Omega DE:** start the GBA holding R and follow the update instructions.
-   - **EverDrive Pro:** open Settings → EverDrive menu, select
-     `slot-advance-pro.efu`, choose Install Firmware, and restart after it finishes.
-6. In slot. advance, open Settings and change **Appearance** to **Custom**.
+5. Safely eject the card and restart the GBA. In slot. advance, open Settings
+   and change **Appearance** to **Custom**.
 
-For later background changes, uncheck **Include the firmware update**, save the
-theme and restart the GBA. The file is the same for all three cartridges, so
-`SYSTEM/SLOT/THEME.BIN` can also be copied between cards. Your games, saves,
-settings, username and cartridge artwork are kept in place.
+Use a slot. advance firmware version that supports Custom appearance.
+Theme Studio saves only `SYSTEM/SLOT/THEME.BIN`; it does not include, copy or
+install firmware. For later background changes, save the theme and restart.
+The file is the same for all three cartridges and can be copied between cards.
+Your games, saves, settings, username and cartridge artwork stay in place.
 
 The font, titles and Home/Settings controls in the preview let you check those
 views; they do not change your cartridge's settings. Font and Show titles are
@@ -41,7 +38,7 @@ height 160, payload length, eight UI colours, CRC-32 and zero reserved flags.
 The CRC covers the first 32 header bytes followed by the payload. The palette
 is footer ink, body ink, panel background, panel ink, selection background,
 selection ink, shadow and chosen tint. The payload is a 240×160 background,
-then 240×19 realistic back/front and flat back/front layers. Only the layers
+then 240×19 realistic base/front and flat base/front layers. Only the layers
 use `0x8000` as a transparent pixel. Pixel data uses GBA channel order, not BMP
 channel order.
 
@@ -57,20 +54,32 @@ Filesystem integration tests cover configuration persistence, failed reads,
 corruption, incremental redraw and the absence of SD reads during drawing.
 Physical-cartridge performance and installation still require hardware tests.
 
+The realistic tint keeps local shading differences instead of compressing
+texture contrast. Its mask preserves only the metal screw pixels. Flat mode
+uses a continuous housing colour, a distinct aperture and a one-pixel lip.
+The two styles target the same quantised housing colour; pure black/white
+leave one native colour step of headroom for detail.
+
+Each base includes its finished foreground. Screens that draw only the base,
+including Settings, therefore show the complete footer on existing firmware.
+The front layer is drawn again after the cartridge to preserve insertion
+occlusion. The on-card format and firmware loader are unchanged. Re-save
+older themes with this version to apply the corrected layers.
+
 ## Build the standalone application
 
-Build the Omega kernels and Pro package first, using the commands in BUILD.md.
-Then, with Python/Pillow and TinyCC installed:
+With Python/Pillow, TinyCC and PyInstaller installed:
 
 ```powershell
 python tools/fetch_theme_examples.py
 python tools/build_theme_resources.py --tcc path/to/tcc
 python tests/test_theme_model.py
 python tools/test_theme_preview.py --core path/to/mgba_libretro.dll
-python tools/build_theme_app.py --pro-package path/to/pro-package --bundler-path path/to/PyInstaller --tcl-library path/to/tcl8.6
+python tools/build_theme_app.py --bundler-path path/to/PyInstaller --tcl-library path/to/tcl8.6
 ```
 
-The first command downloads only the three pinned preview labels. The resulting
-EXE embeds the converted example carts, both native preview libraries, and the
-ready-built firmware files. It does not bundle a compiler or source checkout.
-Build caches and example scans stay outside Git.
+The first command downloads only the three pinned preview labels. The EXE
+embeds the converted example carts, both native preview libraries and the
+stock images needed to build a theme. Its explicit resource allowlist excludes
+firmware and old cached update files. It does not bundle a compiler or source
+checkout. Build caches and example scans stay outside Git.

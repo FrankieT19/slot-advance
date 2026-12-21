@@ -61,56 +61,85 @@ def housing_positions(image):
     return [(x,y) for y in range(8,18) for x in list(range(5,65))+list(range(175,235))
             if image.getpixel((x,y))[3]>=128]
 
+# Pixel contours of the metal head, not its surrounding plastic or recess.
+SCREW_ROWS={1:(119,121),2:(118,122),3:(117,123),4:(117,123),
+            5:(117,123),6:(117,123),7:(117,123),8:(118,122)}
+
+def screw_pixel(x,y):
+    left,right=SCREW_ROWS.get(y,(0,0));return left<=x<right
+
+def stock_layer(stock,name):
+    image=Image.new('RGBA',(240,19))
+    image.putdata([(*rgb555(v),0 if v==0x8000 else 255) for v in stock[name]])
+    return image
+
 @lru_cache(maxsize=16)
 def tinted_layers(tint):
+    from collections import Counter
     stock=json.loads((RESOURCES/'stock.json').read_text())
     tone='light' if luminance(tint)>145 else 'dark'
+    source=[stock_layer(stock,f'real_{layer}_{tone}') for layer in ('back','front')]
+    metal=stock_layer(stock,'real_back_dark')
+    sample=housing_positions(source[1])
+    reference=sum(luminance(source[1].getpixel(p)[:3]) for p in sample)/len(sample)
+    # One native colour step of headroom lets even black/white retain texture.
+    target=tuple(max(8,min(247,c)) for c in tint)
+    converted=[]
+    for layer,image in enumerate(source):
+        output=Image.new('RGBA',image.size);pixels=[]
+        for y in range(19):
+            for x in range(240):
+                r,g,b,a=image.getpixel((x,y))
+                if a<128:pixels.append((0,0,0,0));continue
+                if layer==0 and screw_pixel(x,y):
+                    pixels.append(metal.getpixel((x,y)));continue
+                light=luminance((r,g,b))
+                if layer==0 and y>=9:
+                    # The realistic opening is a recess; the plastic around
+                    # the screw and the front retain their original relief.
+                    rgb=[round(c*.16+light*.15) for c in target]
+                else:
+                    detail=light-reference
+                    rgb=[round(c+detail) for c in target]
+                pixels.append((*[max(0,min(255,c)) for c in rgb],a))
+        output.putdata(pixels);converted.append(output)
+    # A single offset preserves local highlight/shadow differences. The old
+    # per-pixel contrast compression erased most of the plastic's texture.
+    native_target=rgb555(colour555(target));delta=[]
+    for channel in range(3):
+        histogram=Counter(converted[1].getpixel(p)[channel] for p in sample)
+        def error(shift):
+            mean=sum((((max(0,min(255,value+shift))>>3)*255)//31)*count for value,count in histogram.items())/len(sample)
+            return (abs(native_target[channel]-mean),abs(shift))
+        delta.append(min(range(-24,25),key=error))
+    for layer in range(2):
+        image=converted[layer];pixels=[]
+        for y in range(19):
+            for x in range(240):
+                r,g,b,a=image.getpixel((x,y))
+                if a and not(layer==0 and (y>=9 or screw_pixel(x,y))):
+                    r,g,b=(max(0,min(255,c+d)) for c,d in zip((r,g,b),delta))
+                pixels.append((r,g,b,a))
+        image.putdata(pixels)
+    # Flat geometry has one continuous housing colour, including the well.
+    # Only the actual aperture and single-pixel lip need separate colours.
+    flat=[]
+    rim=tuple(min(31,max(0,(c>>3)+(1 if luminance(target)<200 else -1)))*255//31 for c in target)
+    opening=tuple(round(c*.10) for c in target)
+    for layer in ('back','front'):
+        values=stock[f'flat_{layer}_dark'];pixels=[]
+        for value in values:
+            if value==0x8000:pixels.append((0,0,0,0));continue
+            colour=opening if layer=='back' and value==0x0400 else rim if value==0x2929 else native_target
+            pixels.append((*colour,255))
+        image=Image.new('RGBA',(240,19));image.putdata(pixels);flat.append(image)
     result=[]
-    for style in ('real','flat'):
-        source=[]
-        for layer in ('back','front'):
-            values=stock[f'{style}_{layer}_{tone}']
-            image=Image.new('RGBA',(240,19));image.putdata([(*rgb555(v),0 if v==0x8000 else 255) for v in values]);source.append(image)
-        sample=housing_positions(source[1])
-        reference=sum(luminance(source[1].getpixel(p)[:3]) for p in sample)/len(sample)
-        converted=[]
-        for layer,image in enumerate(source):
-            output=Image.new('RGBA',image.size);pixels=[]
-            for y in range(19):
-                for x in range(240):
-                    r,g,b,a=image.getpixel((x,y))
-                    if a<128:pixels.append((0,0,0,0));continue
-                    # Retain the screw's metal, shape, transparency and shading.
-                    if style=='real' and layer==0 and 115<=x<=125 and y<=10:
-                        pixels.append((r,g,b,a));continue
-                    light=luminance((r,g,b))
-                    # Leave enough headroom for the 5-bit colour steps to
-                    # share a calibrated mean without flattening recesses.
-                    if light>reference*.3:light=reference+(light-reference)*.35
-                    if light<=reference:rgb=[round(c*light/reference) for c in tint]
-                    else:rgb=[round(c+(255-c)*(light-reference)/max(1,255-reference)) for c in tint]
-                    pixels.append((*[max(0,min(255,c)) for c in rgb],a))
-            output.putdata(pixels);converted.append(output)
-        # Match the mean plastic colour across the two styles after GBA
-        # quantisation, rather than giving the textured style a darker tint.
-        from collections import Counter
-        target=rgb555(colour555(tint));delta=[]
-        for channel in range(3):
-            histogram=Counter(converted[1].getpixel(p)[channel] for p in sample)
-            def error(shift):
-                mean=sum((((max(0,min(255,value+shift))>>3)*255)//31)*count for value,count in histogram.items())/len(sample)
-                return (abs(target[channel]-mean),abs(shift))
-            delta.append(min(range(-32,33),key=error))
-        for layer in range(2):
-            image=converted[layer];pixels=[]
-            for y in range(19):
-                for x in range(240):
-                    r,g,b,a=image.getpixel((x,y))
-                    if a and luminance(source[layer].getpixel((x,y))[:3])>reference*.3 and not(style=='real' and layer==0 and 115<=x<=125 and y<=10):
-                        r,g,b=(max(0,min(255,c+d)) for c,d in zip((r,g,b),delta))
-                    pixels.append((r,g,b,a))
-            image.putdata(pixels)
-        result.extend(encode_pixels(im,True) for im in converted)
+    for back,front in (converted,flat):
+        # Settings/Help draw the base without a foreground pass. A complete
+        # base fixes those views on existing firmware; drawing the foreground
+        # again after the cartridge still gives correct insertion occlusion.
+        base=Image.alpha_composite(back,front)
+        result.extend(encode_pixels(im,True) for im in (base,front))
     return result
 
 def build_theme(image,tint=BLACK,preserve=True):
@@ -157,33 +186,10 @@ def detect_model(card):
     if (card/'ezkernel.bin').exists():return 'EZ-FLASH Omega'
     return None
 
-def save_to_card(card,data,model,firmware=False):
-    if model not in MODELS:raise ValueError('Choose your cartridge first.')
-    # Check the bundled update before touching the card.
-    sources=[]
-    if firmware:
-        folder=RESOURCES/'firmware'/MODELS[model]
-        names=['ezkernel.bin'] if model=='EZ-FLASH Omega' else ['ezkernelnew.bin'] if model=='EZ-FLASH Omega DE' else ['SLOTADV/FRONTEND.BIN','slot-advance-pro.efu']
-        metadata=json.loads((RESOURCES/'firmware.json').read_text())
-        import hashlib
-        for name in names:
-            source=folder/name
-            if hashlib.sha256(source.read_bytes()).hexdigest()!=metadata[MODELS[model]][name]:raise ValueError('The bundled update is damaged. Download Theme Studio again.')
-            sources.append((source,Path(card)/name))
-    destination=write_theme(card,data)
-    staged=[]
-    try:
-        for source,target in sources:
-            target.parent.mkdir(parents=True,exist_ok=True)
-            fd,name=tempfile.mkstemp(prefix='slot-update-',suffix='.tmp',dir=target.parent)
-            staged.append((Path(name),target))
-            with os.fdopen(fd,'wb') as f:f.write(source.read_bytes());f.flush();os.fsync(f.fileno())
-            if Path(name).read_bytes()!=source.read_bytes():raise OSError('The firmware copy could not be verified. Check the card and try again.')
-        for source,target in staged:os.replace(source,target)
-    finally:
-        for source,_ in staged:
-            if source.exists():source.unlink()
-    return destination
+def save_to_card(card,data):
+    # Theme Studio never installs or replaces firmware.
+    return write_theme(card,data)
+
 
 class Preview:
     def __init__(self):

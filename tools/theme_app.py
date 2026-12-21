@@ -61,14 +61,14 @@ class ThemeStudio:
         style.configure('Title.TLabel',font=('Segoe UI',22,'bold'));style.configure('Step.TLabel',font=('Segoe UI',11,'bold'))
         style.configure('Muted.TLabel',foreground='#666666');style.configure('TButton',padding=(10,4))
         ui_font=tkfont.nametofont('TkDefaultFont')
-        panel_width=max(300,ui_font.measure('Include the firmware update')+44)
+        panel_width=max(300,max(ui_font.measure(model) for model in MODELS)+48)
         self.preview=Preview();self.jobs=queue.Queue();self.pending=None;self.busy=False;self.data=None
         stock=json.loads((RESOURCES/'stock.json').read_text());self.image=Image.new('RGB',SIZE)
         from theme_model import rgb555
         self.image.putdata([rgb555(v) for v in stock['background']])
         self.name=tk.StringVar(value='Original wood background');self.info=tk.StringVar(value='Images are converted to 240 x 160 automatically.')
         self.preserve=tk.BooleanVar(value=True);self.tint=tk.StringVar(value=BLACK);self.colour_choice=tk.StringVar(value='Black')
-        self.model=tk.StringVar(value='EZ-FLASH Omega');self.card=tk.StringVar();self.copy_update=tk.BooleanVar(value=True)
+        self.model=tk.StringVar(value='EZ-FLASH Omega');self.card=tk.StringVar()
         self.skeuo=tk.BooleanVar(value=True);self.chunky=tk.BooleanVar(value=False);self.titles=tk.BooleanVar(value=False);self.screen=tk.StringVar(value='Home')
         self.status=tk.StringVar(value='Choose a background, then save it to your SD card.')
         outer=ttk.Frame(root,padding=(24,18));outer.pack(fill='both',expand=True)
@@ -99,8 +99,6 @@ class ThemeStudio:
         self.model_box.grid(row=row,column=0,sticky='ew',pady=(4,10));self.model_box.bind('<<ComboboxSelected>>',lambda _:self.model_changed());row+=1
         self.picker=ttk.Button(left,text='Select SD card...',command=self.choose_card);self.picker.grid(row=row,column=0,sticky='ew');row+=1
         ttk.Entry(left,textvariable=self.card,width=1,state='readonly').grid(row=row,column=0,sticky='ew',pady=(5,8));row+=1
-        ttk.Checkbutton(left,text='Include the firmware update',variable=self.copy_update).grid(row=row,column=0,sticky='w');row+=1
-        ttk.Label(left,text='Needed once to add Custom appearance.',style='Muted.TLabel',wraplength=panel_width).grid(row=row,column=0,sticky='w',pady=(4,9));row+=1
         self.save=ttk.Button(left,text='Save to SD card',command=self.save_card);self.save.grid(row=row,column=0,sticky='ew')
         right=ttk.Frame(columns);right.grid(row=0,column=1,sticky='nsew')
         controls=ttk.Frame(right);controls.pack(fill='x',pady=(0,10))
@@ -188,10 +186,10 @@ class ThemeStudio:
         if self.pending:self.root.after_cancel(self.pending);self.pending=None
         self.refresh()
         if self.data is None:return
-        data=self.data;card=self.card.get();model=self.model.get();update=self.copy_update.get()
+        data=self.data;card=self.card.get()
         self.set_busy(True,'Saving your theme...')
         def work():
-            try:save_to_card(card,data,model,update);self.jobs.put(('saved',model,update))
+            try:save_to_card(card,data);self.jobs.put(('saved',))
             except Exception as e:self.jobs.put(('error',str(e)))
         threading.Thread(target=work,daemon=True).start()
     def poll(self):
@@ -204,10 +202,7 @@ class ThemeStudio:
                     self.set_busy(False,'Background loaded. Choose your slot colour.');self.schedule()
                 elif event[0]=='error':self.set_busy(False,'Could not finish. Your existing games and saves are unchanged.');messagebox.showerror('slot. advance Theme Studio',event[1],parent=self.root)
                 elif event[0]=='saved':
-                    _,model,update=event
                     next_step='Restart the GBA and choose Settings > Appearance > Custom.'
-                    if update:
-                        next_step=('Install slot-advance-pro.efu through Settings > EverDrive menu, then restart.' if model=='EverDrive GBA Pro' else 'Restart the GBA holding R and follow the kernel update instructions.')+' Then choose Settings > Appearance > Custom.'
                     self.set_busy(False,'Saved. Safely eject the card. '+next_step)
                     messagebox.showinfo('Theme saved','Your custom theme is ready.\n\nSafely eject the card.\n\n'+next_step,parent=self.root)
         except queue.Empty:pass
