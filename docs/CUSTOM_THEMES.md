@@ -76,6 +76,26 @@ The front layer is drawn again after the cartridge to preserve insertion
 occlusion. The on-card format and firmware loader are unchanged. Re-save
 older themes with this version to apply the corrected layers.
 
+## Built-in themes
+
+Wood and Dark use the same Black slot layers; Light uses White. These eight
+compiled layers come from the same generator as custom themes, so they share
+the corrected screw mask, texture contrast, averaged flat colour, curved
+opening and complete Settings footer. Updating built-in themes requires a
+kernel update; Theme Studio continues to write only the custom theme file.
+
+For a slot-only asset update before rebuilding the kernels:
+
+```powershell
+python tools/generate_assets.py --slots-only
+```
+
+This preserves backgrounds, cartridge artwork, fonts and boot art. Both the
+kernel generator and preview-resource builder read the original PNGs through
+`slot_sources.py`, preventing repeated builds from re-tinting generated layers.
+Regression tests check that the compiled layers equal Theme Studio's presets
+and compare Wood, Dark and Light against the actual ARM framebuffer.
+
 ## Build the standalone application
 
 With Python/Pillow, TinyCC and PyInstaller installed:

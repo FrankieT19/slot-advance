@@ -2,20 +2,14 @@
 from pathlib import Path
 import argparse,ctypes as C,json,re,sys,shutil
 from PIL import Image
-from convert_labels import compose,Shell
+from convert_labels import compose,Shell,ASSETS
 from theme_model import encode_pixels
+from slot_sources import source_stock
 ROOT=Path(__file__).resolve().parents[1]
 
 def build(tcc,labels,destination):
     destination.mkdir(parents=True,exist_ok=True)
-    assets=(ROOT/'common/slot_assets.h').read_text();stock={}
-    names={'background':'slot_background'}
-    for style,prefix in [('real',''),('flat','flat_')]:
-        for layer in ('back','front'):
-            for tone in ('dark','light'):names[f'{style}_{layer}_{tone}']=f'slot_{layer}_{prefix}{tone}'
-    for name,cname in names.items():
-        data=re.search(r'\b'+cname+r'\[\d+\]\s*=\s*\{(.*?)\};',assets,re.S).group(1)
-        stock[name]=[int(v,16) for v in re.findall(r'0x([0-9a-fA-F]+)',data)]
+    stock=source_stock(ASSETS)
     (destination/'stock.json').write_text(json.dumps(stock,separators=(',',':')),encoding='utf-8')
     examples=[('golden-sun','Golden Sun',Shell('auto','35353a','solid')),
               ('emerald','Pokemon Emerald',Shell('auto','399c3c','clear')),

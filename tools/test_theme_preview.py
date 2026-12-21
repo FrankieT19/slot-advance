@@ -9,7 +9,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--core',type=Path,required=True);a=p.parse_args()
     work=ROOT/'work/theme-tool/check';work.mkdir(parents=True,exist_ok=True)
     image=Image.new('RGB',(480,320));image.putdata([((x*3)%256,(y*5)%256,(x+y)%256) for y in range(320) for x in range(480)])
-    sdk=Path('C:/devkitPro');gcc=sdk/'devkitARM/bin/arm-none-eabi-gcc.exe';preview=Preview();cases=0
+    sdk=Path('C:/devkitPro');gcc=sdk/'devkitARM/bin/arm-none-eabi-gcc.exe';preview=Preview();cases=0;stock_cases=0
     for tint in ('#242429','#e0e0dc','#426980'):
         blob=build_theme(image,tint);(work/'theme.bin').write_bytes(blob)
         source=work/'data.s'
@@ -31,7 +31,19 @@ def main():
                     arm=C.string_at(e.vram[0],240*160*2)
                     assert arm==bytes(preview.output),(platform,flags,'preview differs from GBA VRAM')
                     cases+=1
+                if tint=='#426980':
+                    stock=preview.libs[platform].slot_stock_preview
+                    stock.argtypes=[C.c_uint,C.c_void_p,C.c_uint,C.c_uint,C.c_uint,C.c_uint,C.c_void_p]
+                    stock.restype=C.c_uint
+                    for appearance in range(3):
+                        for flags in range(16):
+                            command=((appearance+1)<<4)|flags
+                            C.c_uint.from_address(e.ewram[0]+0x3f000).value=command;e.run(20)
+                            assert C.c_uint.from_address(e.ewram[0]+0x3f004).value==command+1
+                            assert stock(appearance,preview.carts[flags&1],flags&1,bool(flags&2),bool(flags&4),bool(flags&8),preview.output)
+                            assert C.string_at(e.vram[0],240*160*2)==bytes(preview.output),(platform,appearance,flags,'built-in theme differs from GBA VRAM')
+                            stock_cases+=1
             finally:e.close()
-    report={'status':'pass','cases':cases,'pixels_per_case':38400,'comparison':'Exact RGB555 framebuffer bytes: Windows DLL vs ARM7TDMI in mGBA; both backends, both styles/fonts, titles on/off, home/settings.','tints':['Black','White','Custom blue'],'physical_display_tested':False}
+    report={'status':'pass','cases':cases+stock_cases,'custom_cases':cases,'built_in_cases':stock_cases,'pixels_per_case':38400,'comparison':'Exact RGB555 framebuffer bytes: Windows DLL vs ARM7TDMI in mGBA; both backends, both styles/fonts, titles on/off, home/settings.','tints':['Black','White','Custom blue'],'built_in_themes':['Wood','Dark','Light'],'physical_display_tested':False}
     (work.parent/'preview-validation.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

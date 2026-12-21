@@ -10,3 +10,13 @@ __declspec(dllexport) unsigned slot_theme_preview(const unsigned char *theme,uns
     Slot_PreviewScene(preview_frame,carts,style,chunky,titles,settings);
     memcpy(out,preview_frame,240*160*2);return 1;
 }
+
+/* Regression entry point for the firmware's compiled Wood/Dark/Light assets. */
+__declspec(dllexport) unsigned slot_stock_preview(unsigned appearance,const uint16_t *carts,
+    unsigned style,unsigned chunky,unsigned titles,unsigned settings,uint16_t *out)
+{
+    if(appearance>2)return 0;
+    slot_custom_ready=0;slot_theme=appearance;
+    Slot_PreviewScene(preview_frame,carts,style,chunky,titles,settings);
+    memcpy(out,preview_frame,240*160*2);return 1;
+}

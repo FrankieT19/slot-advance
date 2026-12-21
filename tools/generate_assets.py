@@ -4,10 +4,14 @@ import sys,re
 from PIL import Image,ImageDraw,ImageFont
 sys.path.insert(0,str(Path(__file__).parent))
 from convert_labels import ASSETS,ROOT,SPECS,Shell,compose,DEFAULTS
+from slot_sources import source_stock
+from theme_model import make_slot_layers,parse_colour,decode_pixels,BLACK,WHITE
 
 def pixels(im):
     vals=[]
-    for r,g,b,a in im.convert('RGBA').getdata():
+    im=im.convert('RGBA')
+    data=im.get_flattened_data() if hasattr(im,'get_flattened_data') else im.getdata()
+    for r,g,b,a in data:
         v=0x8000 if a<128 else (r>>3)|((g>>3)<<5)|((b>>3)<<10)
         vals.append(v)
     return vals
@@ -19,38 +23,26 @@ def array(name,im):
     rows+=['};']
     return '\n'.join(rows)
 
+# Slot-only updates leave labels, fonts, backgrounds and boot art unchanged.
+stock=source_stock(ASSETS);slot_arrays=[]
+for tone,tint in (('dark',BLACK),('light',WHITE)):
+    layers=make_slot_layers(stock,parse_colour(tint))
+    for name,data in zip((f'slot_back_{tone}',f'slot_front_{tone}',
+                          f'slot_back_flat_{tone}',f'slot_front_flat_{tone}'),layers):
+        slot_arrays.append((name,array(name,decode_pixels(data,(240,19)))))
+if '--slots-only' in sys.argv:
+    path=ROOT/'common/slot_assets.h';original=path.read_bytes();text=original.decode('utf-8').replace('\r\n','\n')
+    for name,declaration in slot_arrays:
+        pattern=r'static const unsigned short '+name+r'\[\d+\] = \{.*?\n\};'
+        text,count=re.subn(pattern,lambda _:declaration,text,flags=re.S)
+        if count!=1:raise ValueError('Expected one built-in layer: '+name)
+    path.write_bytes((text.replace('\n','\r\n') if b'\r\n' in original else text).encode('utf-8'))
+    print('Updated eight built-in slot layers; other assets preserved.')
+    raise SystemExit(0)
 out=['/* Generated from Slot artwork by Markus. GPL-3.0. Run tools/generate_assets.py. */','#ifndef SLOT_ASSETS_H','#define SLOT_ASSETS_H']
 background=Image.open(ASSETS/'background_default.png').convert('RGB').resize((240,160),Image.Resampling.LANCZOS)
 out.append(array('slot_background',background))
-for tone in ('dark','light'):
-    for layer in ('back','front'):
-        im=Image.open(ASSETS/f'slot_{layer}_{tone}.png').resize((240,19),Image.Resampling.LANCZOS)
-        if tone=='dark':
-            # Lift the dark plastic by roughly one GBA colour step. Preserve
-            # the downscaled metal screw exactly, including its dark rim.
-            im=im.convert('RGBA');px=im.load()
-            for y in range(im.height):
-                for x in range(im.width):
-                    if layer=='back' and 115<=x<=125 and y<=10:continue
-                    r,g,b,a=px[x,y];level=max(r,g,b)
-                    if a and 8<=level<112:
-                        lift=round(8*(1-level/112))
-                        px[x,y]=(r+lift,g+lift,b+lift,a)
-        out.append(array(f'slot_{layer}_{tone}',im))
-    # Slot's untextured slot_chrome.rs bands, at exactly one-third geometry.
-    colours=('#242429','#1a1a1d','#050508','#4d4d57') if tone=='dark' else ('#e0e0dc','#c5c5c2','#424247','#aaaaad')
-    housing,recess,opening,edge=colours
-    back=Image.new('RGBA',(240,19));d=ImageDraw.Draw(back)
-    d.rectangle((75,0,165,14),fill=recess);d.rectangle((78,0,162,0),fill=edge)
-    d.rectangle((78,2,162,5),fill=opening)
-    front=Image.new('RGBA',(240,19));d=ImageDraw.Draw(front)
-    d.rectangle((0,0,74,18),fill=housing);d.rectangle((166,0,239,18),fill=housing)
-    d.rectangle((0,15,239,18),fill=housing)
-    d.rectangle((75,5,82,15),fill=housing);d.rectangle((158,5,165,15),fill=housing)
-    for x in range(83,158):
-        depth=9*(1-(abs(x-120)/38)**4);y=round(5+depth)
-        d.line((x,y,x,15),fill=housing);d.point((x,y),fill=edge)
-    out.append(array(f'slot_back_flat_{tone}',back));out.append(array(f'slot_front_flat_{tone}',front))
+out.extend(declaration for _,declaration in slot_arrays)
 for platform in SPECS:
     colour,finish=DEFAULTS[platform]
     face,_=compose(platform,'',None,Shell('auto',colour,finish))

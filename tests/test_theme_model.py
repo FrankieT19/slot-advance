@@ -118,6 +118,32 @@ class ThemeTests(unittest.TestCase):
                         settings=preview.render(data,style,platform,chunky,False,True)
                         self.assertEqual(home.crop((0,141,240,160)).tobytes(),settings.crop((0,141,240,160)).tobytes())
 
+    def test_built_in_slot_layers_match_custom_theme_presets(self):
+        import re
+        root=Path(__file__).resolve().parents[1]
+        header=(root/'common/slot_assets.h').read_text(encoding='utf-8')
+        for tone,tint in (('dark',BLACK),('light',WHITE)):
+            expected=tinted_layers(parse_colour(tint))
+            names=(f'slot_back_{tone}',f'slot_front_{tone}',f'slot_back_flat_{tone}',f'slot_front_flat_{tone}')
+            for name,layer in zip(names,expected):
+                text=re.search(r'\b'+name+r'\[\d+\]\s*=\s*\{(.*?)\};',header,re.S).group(1)
+                values=[int(value,16) for value in re.findall(r'0x([0-9a-fA-F]+)',text)]
+                self.assertEqual(struct.pack('<'+str(len(values))+'H',*values),layer,name)
+
+    def test_built_in_settings_footer_matches_home(self):
+        preview=Preview()
+        for platform in ('omega','pro'):
+            render=preview.libs[platform].slot_stock_preview
+            render.argtypes=[C.c_uint,C.c_void_p,C.c_uint,C.c_uint,C.c_uint,C.c_uint,C.c_void_p]
+            render.restype=C.c_uint
+            for appearance in range(3):
+                for style in (False,True):
+                    for chunky in (False,True):
+                        self.assertTrue(render(appearance,preview.carts[int(style)],style,chunky,False,False,preview.output))
+                        home=bytes(preview.output)[141*240*2:]
+                        self.assertTrue(render(appearance,preview.carts[int(style)],style,chunky,False,True,preview.output))
+                        self.assertEqual(home,bytes(preview.output)[141*240*2:])
+
     def test_saving_only_writes_the_theme(self):
         with tempfile.TemporaryDirectory() as folder:
             card=Path(folder);(card/'Games').mkdir()

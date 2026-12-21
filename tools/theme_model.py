@@ -120,8 +120,11 @@ def flat_slot_palette(housing,tone):
 
 @lru_cache(maxsize=16)
 def tinted_layers(tint):
-    from collections import Counter
     stock=json.loads((RESOURCES/'stock.json').read_text())
+    return make_slot_layers(stock,tint)
+
+def make_slot_layers(stock,tint):
+    from collections import Counter
     tone='light' if luminance(tint)>145 else 'dark'
     source=[stock_layer(stock,f'real_{layer}_{tone}') for layer in ('back','front')]
     metal=stock_layer(stock,'real_back_dark')
