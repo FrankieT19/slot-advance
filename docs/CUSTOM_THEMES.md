@@ -56,7 +56,9 @@ corruption, incremental redraw and the absence of SD reads during drawing.
 Physical-cartridge performance and installation still require hardware tests.
 
 The realistic tint keeps local shading differences instead of compressing
-texture contrast. Its mask preserves only the metal screw pixels. The flat
+texture contrast. Its circular mask preserves only the metal screw head.
+The 6x6 footprint excludes the lower highlight of the plastic recess, which
+continues to take the selected tint. The flat
 housing uses a linear-light average of the complete visible realistic plastic,
 including highlights and shadows, and excluding the metal and empty opening.
 It is rounded to the nearest displayed GBA colour. Pure black/white leave one

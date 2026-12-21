@@ -61,12 +61,17 @@ def housing_positions(image):
     return [(x,y) for y in range(8,18) for x in list(range(5,65))+list(range(175,235))
             if image.getpixel((x,y))[3]>=128]
 
-# Pixel contours of the metal head, not its surrounding plastic or recess.
-SCREW_ROWS={1:(119,121),2:(118,122),3:(117,123),4:(117,123),
-            5:(117,123),6:(117,123),7:(117,123),8:(118,122)}
+# The source metal head is centred above the lower plastic recess highlight.
+# Use equal radii rather than hand-written row widths, which included that
+# highlight and stretched the preserved area vertically. Coordinates refer
+# to destination pixel centres, including the screw's half-pixel X position.
+SCREW_CENTRE=(119.5,3.5)
+SCREW_RADIUS=2.75
 
 def screw_pixel(x,y):
-    left,right=SCREW_ROWS.get(y,(0,0));return left<=x<right
+    dx=x-SCREW_CENTRE[0];dy=y-SCREW_CENTRE[1]
+    return dx*dx+dy*dy<=SCREW_RADIUS*SCREW_RADIUS
+
 
 def stock_layer(stock,name):
     image=Image.new('RGBA',(240,19))

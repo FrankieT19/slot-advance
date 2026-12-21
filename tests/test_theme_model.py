@@ -66,13 +66,21 @@ class ThemeTests(unittest.TestCase):
     def test_screw_mask_is_tight_and_plastic_is_coloured(self):
         stock=json.loads((RESOURCES/'stock.json').read_text())
         metal=stock_layer(stock,'real_back_dark')
-        self.assertLess(sum(right-left for left,right in SCREW_ROWS.values()),50)
+        protected={(x,y) for y in range(19) for x in range(240) if screw_pixel(x,y)}
+        self.assertEqual(len(protected),24)
+        self.assertEqual({y for _,y in protected},{1,2,3,4,5,6})
+        # This is a circle in pixel-centre coordinates, not an oval stencil.
+        for x,y in protected:
+            self.assertIn((239-x,y),protected)
+            self.assertIn((x,7-y),protected)
+            self.assertIn((123-y,x-116),protected)  # Quarter-turn symmetry.
+        for point in ((117,1),(118,1),(120,7),(118,7),(119,8),(120,8)):
+            self.assertFalse(screw_pixel(*point),'Plastic recess was included in the metal mask')
         for tint in ('#426980','#c43c69','#e0e0dc'):
             back=decode_pixels(tinted_layers(parse_colour(tint))[0],(240,19))
-            for y,(left,right) in SCREW_ROWS.items():
-                for x in range(left,right):self.assertEqual(back.getpixel((x,y)),metal.getpixel((x,y)))
+            for x,y in protected:self.assertEqual(back.getpixel((x,y)),metal.getpixel((x,y)))
         back=decode_pixels(tinted_layers(parse_colour('#c43c69'))[0],(240,19))
-        for point in ((115,4),(124,4),(119,0),(125,7)):
+        for point in ((115,4),(124,4),(119,0),(125,7),(118,7),(119,7),(120,7),(121,7),(119,8),(120,8)):
             r,g,b,a=back.getpixel(point)
             self.assertEqual(a,255);self.assertGreater(r,g+32)
             self.assertNotEqual((r,g,b),metal.getpixel(point)[:3])
