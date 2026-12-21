@@ -46,6 +46,8 @@ static void native_hotkeys(unsigned resume)
     *(unsigned*)0x0200e584=sizeof(slot_ed_irq_template);
 }
 
+#include "game_options_bridge.h"
+
 static void boot_failure(unsigned stage,const char *text,unsigned error)
 {
     REG_IME=0;
@@ -93,19 +95,7 @@ unsigned SlotEd_MenuHook(unsigned mode)
         mailbox.checksum=SlotEd_Checksum(&mailbox);
         ed_fci_wr(SLOT_ED_MAILBOX_FCI,&mailbox,sizeof(mailbox));
         REG_IME=interrupts;
-        result=((PrepareRom)0x02003071)(mailbox.path,1);
-        if(!result && mailbox.platform){
-            /* v26.1026 native GameInfo. An EDAPP must be selected, rather than
-               attempting to execute a raw GB ROM. Satoru upstream currently
-               requires physical Pro Tilt disabled to avoid corrupting saves.
-               Preserve SRAM/RTC and every other hardware option. */
-            volatile u8 *game=*(volatile u8 *volatile*)0x03000078;
-            if((unsigned)game<0x03000000 || (unsigned)game>0x030038c8-0x22f)
-                boot_failure(0xe009,"Invalid emulator context",(unsigned)game);
-            if(!game[0x22e])boot_failure(0xe00a,"GB/GBC emulator missing",0);
-            game[0x21a]&=~0x10;
-        }
-        if(!result){native_hotkeys(0);result=((StartRom)0x02003275)(SLOT_ED_NATIVE_NORMAL);}
+        result=native_game_launch(&mailbox);
         boot_failure(0xe008,"Game launch failed",result);
     }
     SlotEd_BlackScreen();

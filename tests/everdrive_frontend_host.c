@@ -223,7 +223,7 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 static void mock_carousel_key(void)
 {
     if(++loop_calls>250)longjmp(loop_exit,1);
-    mock_key=loop_calls==115 || loop_calls==119?KEY_RIGHT:loop_calls==117?KEY_B:0;
+    mock_key=loop_calls==115 || loop_calls==119?KEY_RIGHT:loop_calls==117 && slot_platform!=0?KEY_B:0;
     SlotNav_Tick(&slot_navigation,mock_key,loop_calls*17);
 }
 static unsigned checks,failed;
@@ -791,6 +791,7 @@ static void pro_ui_tests(void)
     slot_chunky_font=slot_show_titles=0;slot_count=0;Slot_ResetCache();
 }
 #include "theme_loader_cases.h"
+#include "game_options_cases.h"
 __declspec(dllexport) unsigned Slot_HostCheckCount(void){return checks;}
 __declspec(dllexport) int main(int argc,char **argv)
 {
@@ -810,7 +811,7 @@ __declspec(dllexport) int main(int argc,char **argv)
         put_file("/edgba/edapp/gbc/app.gba",header,sizeof(header));
     }
     config_tests();image_tests();pro_ui_tests();scan_tests();favourite_tests();username_tests();refinement_tests();draw_cache_tests();mixed_draw_band_test();streaming_tests();mixed_streaming_test();eject_tests();carousel_loop_tests();warm_cache_tests();favourite_capacity_test();
-    custom_theme_tests();
+    custom_theme_tests();game_options_tests();
     printf("Frontend host integration: %u checks, %u failed\n",checks,failed);
     VirtualFree(memory,0,MEM_RELEASE);return failed?1:0;
 }

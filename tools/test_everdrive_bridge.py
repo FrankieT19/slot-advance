@@ -57,12 +57,20 @@ def main():
             return data
         cases=[(0,1,0xe003,0),(0x4252,1,1,0),(0x4252,2,9,0),(0x5452,0,0xe003,0),(0x5453,1,13,0),(0,0,42,0),(0x5452,0,42,0),(0,0,0xe007,0),(0,0,9,1),(0x5452,0,9,1),(0x4252,1,9,1),(0x4252,2,43,0)]
         cases += [(0x5453,2,44,0),(0x4252,1,1,0)] # Same native launch with a GBA hardware profile.
+        cases += [(0x4252,1,1,0),(0x4252,1,45,0)] # Explicit On / Safe-Off.
         for case_index,(mode,action,expected,restore) in enumerate(cases):
-            platform=0 if case_index==len(cases)-1 else 2
+            platform=0 if case_index>=len(cases)-3 else 2
             data=original.copy().ljust(0x800600,b'\0')
             struct.pack_into('<I',data,0x8005f4,2 if expected==44 else 0)
             struct.pack_into('<H',data,0xbe,mode)
             data[0x60000:0x60114]=mailbox(action,platform)
+            if case_index>=len(cases)-3:
+                game=bytearray(276)
+                struct.pack_into('<4I',game,0,0x314f4753,case_index-(len(cases)-3),255,0)
+                name=b'/games/gbc/bridge test.gbc';game[16:16+len(name)]=name
+                check=2166136261
+                for byte in game[:-4]:check=((check^byte)*16777619)&0xffffffff
+                struct.pack_into('<I',game,272,check);data[0x61060:0x61174]=game
             keys=[0x4b485453,4,12,1];keys.append(~(keys[0]^keys[1]^keys[2]^keys[3])&0xffffffff)
             struct.pack_into('<5I',data,0x61000,*keys)
             # Let native main reach its normal browser/SST boundary without
@@ -103,6 +111,7 @@ def main():
             put(data,0x3274,[0x4a02,0x6090,0x4b02,0x4718])
             struct.pack_into('<II',data,0x3280,0x0203ffb0,0x0200a345)
             marker(data,0xa264,1)
+            if expected==45:marker(data,0xa372,45)
             if expected in (42,0xe007):
                 # Successful payload transfer on COLD boot. A tiny ARM marker
                 # stands in for the payload whose own CRT/UI has a separate test.
@@ -169,7 +178,10 @@ def main():
                 # The actual ROM trampoline copies the driver before MCU IO.
                 address=symbols['ed_fci_wr'];offset=hook_offset('ed_fci_wr')
                 assert C.string_at(emulator.iwram[0]+address-0x03000000,2)==data[offset:offset+2]
-                if expected==1:
+                if expected==45:
+                    assert prepare_mode==1 and start_mode==1
+                    assert C.c_uint.from_address(memory+0xe568).value!=0x030038d0
+                elif expected==1:
                     assert prepare_mode==1 and start_mode==0
                     assert C.c_uint.from_address(memory+0xe568).value==0x030038d0
                     capture=bytearray(args.stock_menu.read_bytes()[0xdfd4:0xe46c])
@@ -198,11 +210,11 @@ def main():
                 if expected in (1,9,13):
                     blend=struct.unpack('<H',C.string_at(memory+0x3ffa0,2))[0]
                     assert blend==(0x244 if expected in (9,13) else 0xff),(expected,hex(blend))
-                if expected in (1,42,43,44):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
+                if expected in (1,42,43,44,45):assert emulator.frame.getextrema()==((0,0),(0,0),(0,0))
                 if expected in (9,13):assert all(low==high and low>=248 for low,high in emulator.frame.getextrema()),emulator.frame.getextrema()
             finally:emulator.close()
     report={'status':'pass','cases':len(cases),
-        'checks':'Native hold request takes stock Exit Game and stays black across every captured native CRT frame; menu chord retains visible stock SST; compact MICC state upload/resume gate and state-read address verified; custom hook templates preserve installed context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; NORMAL native IGM dispatch.',
+        'checks':'Native hold request takes stock Exit Game and stays black across every captured native CRT frame; menu chord retains visible stock SST; compact MICC state upload/resume gate and state-read address verified; custom hook templates preserve installed context-capture bytes and cheat dispatch; GB/GBC EDAPP context and Tilt-off guard (SRAM/RTC preserved), GBA flags unchanged; restore.efu routes cold/return/launch to native browser; native reset uses black instead of forced-white; ROM-to-IWRAM relocation; black cold boot/launch; visible actual load errors; Default/On NORMAL native IGM dispatch; Off follows the real SAFE branch and skips custom IRQ installation.',
         'scope':'MCU and native loader functions stubbed. Does not validate physical save recovery or game launch.'}
     (ROOT/'work/everdrive-pro/bridge-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

@@ -8,6 +8,7 @@
 #include "slot_transition.h"
 #include "return.h"
 #include "slot_clock.h"
+#include "slot_game_options_io.h"
 #define SLOT_DIR "/SYSTEM/SLOT"
 #define SLOT_CONFIG "/SLOTADV/SETTINGS.TXT"
 #define SLOT_CONFIG_TMP "/SLOTADV/SETTINGS.TMP"
@@ -540,21 +541,16 @@ static void Slot_Play(void)
     SetMode(MODE_3|BG2_ENABLE); Slot_Scan();
 }
 static unsigned Slot_RefreshClock(void);
-static void Slot_CartBack(void)
+static unsigned Slot_OptionsPath(char path[256])
 {
-    unsigned dirty=1;
-    if(!slot_count || Slot_GamePlatform(slot_index[slot_platform])!=0)return;
-    Slot_Stem(slot_index[slot_platform],slot_title,sizeof(slot_title));
-    while(1) {
-        unsigned down;
-        if(dirty) { Slot_Board(slot_board,71,slot_title,slot_addon,0); Slot_Present(); dirty=0; }
-        VBlankIntrWait(); UIAudio_Update(); scanKeys(); down=keysDown();
-        if(slot_vblanks%60==0 && Slot_RefreshClock())dirty=1;
-        if(down&KEY_B) { UIAudio_PlayBack(); return; }
-        if(down&(KEY_LEFT|KEY_RIGHT)) { slot_addon^=1; slot_config_dirty=1; dirty=1; UIAudio_PlaySfx(UI_SFX_MOVE); }
-        if(down&KEY_A) { Slot_Play(); return; }
-    }
+    int n;
+    unsigned index=slot_index[slot_platform];
+    if(!slot_count || Slot_GamePlatform(index)!=0)return 0;
+    if(slot_platform==SLOT_FAVOURITES)n=snprintf(path,256,"%s",Slot_FavouriteAt(index)->path);
+    else n=snprintf(path,256,"%s/%s",currentpath,Slot_GameFilename(index));
+    return n>0 && n<256;
 }
+#include "slot_game_menu.h"
 static void Slot_ShowAbout(void)
 {
     unsigned armed=0;
@@ -670,6 +666,8 @@ static void Slot_Run(void)
         } else if(down&KEY_START) {
             slot_toast=0;
             Slot_CancelArt();Slot_ClearNav();Slot_SettingsMenu();modal=1;
+        } else if((down&KEY_B) && slot_count && Slot_GamePlatform(slot_index[slot_platform])==0){
+            slot_toast=0;Slot_CancelArt();Slot_ClearNav();Slot_CartBack();modal=1;
         } else if(down&KEY_A) {slot_toast=0;Slot_Play();modal=1;}
         else if((down&KEY_SELECT) && slot_count){modal=Slot_FavouriteKey();redraw=1;}
         if(modal){Slot_ReadTitle();Slot_ResumeNav(slot_count,slot_index[slot_platform],slot_wrap,slot_animations);nav_index=slot_index[slot_platform];pose=0;redraw=1;}

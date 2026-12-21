@@ -75,18 +75,20 @@ Both cartridge families use the same converted artwork. To reuse it on another c
 | L / R | Change shelf |
 | A | Play |
 | Start | Settings |
-| B | Back in menus; GBA boot options on Omega's shelf |
+| B | GBA game options; back in menus |
 | Select | Toggle favourite on EverDrive Pro |
 
 In Settings, press **Up / Down** to choose an item, **A** to open or change it, and **B** to return to the previous menu.
 
 By default, **Start + Select** opens the in-game menu. Hold **Select for three seconds** to return to the shelf with the eject animation. To change the shortcuts, open Settings and choose **In-game hotkeys**. On Omega, set **Boot mode** to **Addons** in Settings to use the GBA shortcuts; this is the default. On EverDrive Pro, the GBA shortcuts work in games supported by its original in-game menu.
 
+Press **B** on a GBA game to change its **In-game features** or **Save type**. Press **A** or **Left / Right** to change a choice, and **B** to close. Choices are remembered for that game and save immediately. **Default** follows your usual boot mode. **Off** uses Clean boot on Omega or Safe boot on EverDrive, disabling that game's in-game features. Leave **Save type** on **Auto** unless a game needs a specific type.
+
 GB/GBC borders are disabled by default. To hide the clock, open Settings and set **Show clock** to **Off**. To add your name to the footer, open `USERNAME.TXT` at the top level of the card in a text editor, enter your name on the first line and save the file. slot. advance displays up to 10 characters. Leave the file empty if you do not want a name.
 
-**Omega:** use **Set date and time** and **Cartridge settings** for the clock and EZ-FLASH options. **EverDrive Pro:** use **EverDrive menu** for the clock and cartridge options. B on the Pro shelf does nothing; the original menu is reached through Settings.
+**Omega:** use **Set date and time** and **Cartridge settings** for the clock and EZ-FLASH options. **EverDrive Pro:** use **EverDrive menu** for the clock and cartridge options. The original EverDrive menu is reached through Settings.
 
-EverDrive Pro also offers an alphabetical favourites shelf, **Thin / Chunky** fonts and optional game titles. The Omega builds retain their existing carousel and font.
+All three versions offer **Thin / Chunky** fonts and optional game titles. EverDrive Pro also offers an alphabetical favourites shelf.
 
 ## Moving between cartridges
 

@@ -204,7 +204,7 @@ SECTIONS {
     (work/'runtime-profile.json').write_text(json.dumps(profile,indent=2)+'\n')
     report={'payload_bytes':rom.stat().st_size,'hook_bytes':hook.stat().st_size,'firmware':profile['firmware'],
             'efu_bytes':len(firmware),'install':'One-time EFU install; slot. advance becomes the default boot menu',
-            'native_start_mode':0,'native_ingame_menu':'Stock native menu and Exit Game handlers with rebindable IRQ hotkeys; NORMAL launch mode',
+            'native_start_mode':0,'native_safe_mode':1,'native_ingame_menu':'Stock native menu and Exit Game handlers with rebindable IRQ hotkeys; per-game Safe override disables in-game features',
             'hook_runs_in_iwram':True,'frontend_driver_runs_in_iwram':True,'boot_diagnostics':False,
             'native_display_gate':True,'gb_gbc_emulator':emulator_meta,
             'source_reference':'nelynes/everfront@da1ad15fc233fc59a0eb21bd50052474e11d7df7',

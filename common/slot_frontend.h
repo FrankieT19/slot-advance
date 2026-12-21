@@ -12,6 +12,7 @@
 #include "slot_return_io.h"
 #endif
 #include "slot_clock.h"
+#include "slot_game_options_io.h"
 #define SLOT_DIR "/SYSTEM/SLOT"
 #ifdef SLOT_EVERDRIVE_PRO
 #define SLOT_CONFIG "/SLOTADV/SETTINGS.TXT"
@@ -436,6 +437,16 @@ static void Slot_Play(void)
         Slot_DrawShelf(slot_index[slot_platform],0,256,0);Slot_Present();
         Launcher_BeginLaunchScreen();
     }
+    gl_boot_mode_pref=slot_addon?2:1;
+    if(slot_platform==0){
+        char path[256];SlotGameOptions game;
+        int n=snprintf(path,sizeof(path),"%s/%s",currentpath,pFilename_buffer[slot_index[slot_platform]].filename);
+        if(n<=0 || n>=sizeof(path) || (!Slot_GameLoad(path,&game) || !Slot_GamePrepareSave(&game))){
+            Launcher_EndLaunchIndicator();Slot_Message("Game options unavailable","Check the SD card");wait_btn();
+            Slot_DrawShelf(slot_index[slot_platform],0,0,0);Slot_Present();return;
+        }
+        if(game.features)gl_boot_mode_pref=game.features==1?2:1;
+    }
     Slot_ArmReturn(pFilename_buffer[slot_index[slot_platform]].filename,slot_platform,
                    Slot_ReturnOptions(gl_reset_on,slot_return_key,slot_menu_keys));
 #ifdef __arm__
@@ -444,7 +455,6 @@ static void Slot_Play(void)
     /* Stock DS Style copies the chosen filename into EWRAM before game loading
        overwrites PSRAM. Keep its save, patch, emulator and hardware boot paths. */
     launcher_carousel_animations=0; launcher_active_page=SD_list;
-    gl_boot_mode_pref=slot_addon?2:1;
     SD_list_MENU(slot_index[slot_platform],0,0xBB);
     Slot_ArmReturn("",3,0);
     Launcher_EndLaunchIndicator();
@@ -457,20 +467,14 @@ static unsigned Slot_RefreshClock(void);
 #else
 #include "slot_cartridge_settings.h"
 #endif
-static void Slot_CartBack(void)
+static unsigned Slot_OptionsPath(char path[256])
 {
-    unsigned dirty=1;
-    if(slot_platform!=0 || !slot_count) return;
-    while(1) {
-        unsigned down;
-        if(dirty) { Slot_Board(slot_board,71,slot_title,slot_addon,slot_platform); Slot_Present(); dirty=0; }
-        VBlankIntrWait(); UIAudio_Update(); scanKeys(); down=keysDown();
-        if(slot_vblanks%60==0 && Slot_RefreshClock())dirty=1;
-        if(down&KEY_B) { UIAudio_PlayBack(); return; }
-        if(slot_platform==0 && down&(KEY_LEFT|KEY_RIGHT)) { slot_addon^=1; slot_config_dirty=1; dirty=1; UIAudio_PlaySfx(UI_SFX_MOVE); }
-        if(down&KEY_A) { Slot_Play(); return; }
-    }
+    int n;
+    if(!slot_count || slot_platform!=0)return 0;
+    n=snprintf(path,256,"%s/%s",currentpath,pFilename_buffer[slot_index[slot_platform]].filename);
+    return n>0 && n<256;
 }
+#include "slot_game_menu.h"
 static void Slot_ShowAbout(void)
 {
     unsigned armed=0;

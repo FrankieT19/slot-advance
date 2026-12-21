@@ -324,6 +324,18 @@ static void Slot_SettingsPage(const char *title,const char *const *labels,const 
     }
     Slot_Clock();
 }
+static void Slot_GameOptionsPanel(unsigned selected,const char *features,const char *save)
+{
+    const char *labels[]={"In-game features","Save type"};const char *values[]={features,save};
+    unsigned i;Slot_Rect(10,42,220,76,Slot_PanelGround());
+    Slot_Text("Game options",22,49,Slot_PanelInk());
+    for(i=0;i<2;i++){
+        int y=72+i*19;uint16_t ink=Slot_PanelInk();
+        if(i==selected){Slot_Rect(17,y-2,206,14,Slot_SelectionGround());ink=Slot_SelectionInk();}
+        Slot_Text(labels[i],22,y-1,ink);
+        Slot_Text(values[i],218-(int)Slot_TextWidth(values[i]),y-1,ink);
+    }
+}
 static void Slot_Settings(const char *const *labels,const char *const *values,unsigned total,unsigned selected)
 {Slot_SettingsPage("Settings",labels,values,total,selected);}
 static void Slot_About(void)
@@ -350,7 +362,7 @@ static void Slot_Help(unsigned page,unsigned hold,unsigned chord)
         "Left/Right: choose game",
         "L/R or Up/Down: change shelf",
         "A: play   Start: settings",
-        "B: GBA boot options / back",
+        "B: GBA game options / back",
         "Settings: Up/Down to select",
         "A/Left/Right: change option"};
     char hold_line[36],menu_line[36];

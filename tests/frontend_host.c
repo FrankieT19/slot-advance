@@ -104,6 +104,13 @@ static unsigned f_size(FIL *f) { return f->size; }
 static int f_error(FIL *f) { return f->error || ferror(f->file); }
 static int f_lseek(FIL *f,unsigned n) { return fseek(f->file,n,SEEK_SET)?FR_DISK_ERR:FR_OK; }
 static int f_mkdir(const char *name) { char p[1400];map_path(name,p);return _mkdir(p)?FR_EXIST:FR_OK; }
+static int f_stat(const char *name,FILINFO *out)
+{
+    char path[1400];struct stat st;map_path(name,path);
+    if(stat(path,&st))return FR_NO_FILE;
+    if(out){out->fsize=st.st_size;out->fattrib=(st.st_mode&S_IFDIR)?AM_DIR:0;}
+    return FR_OK;
+}
 static int f_unlink(const char *name) { char p[1400];map_path(name,p);return remove(p)?FR_NO_FILE:FR_OK; }
 static int f_rename(const char *from,const char *to)
 {
@@ -388,7 +395,8 @@ static void menu_tests(void)
     events(KEY_UP,KEY_UP,KEY_UP,KEY_UP,KEY_UP);mock_keys[5]=KEY_UP;mock_keys[6]=KEY_UP;mock_keys[7]=KEY_UP;mock_keys[8]=KEY_A;mock_keys[9]=KEY_B;
     Slot_SettingsMenu();CHECK(slot_clock_visible);
     slot_platform=0;slot_count=1;slot_addon=0;
-    events(KEY_RIGHT,KEY_B,0,0,0);Slot_CartBack();CHECK(slot_addon==1);
+    events(KEY_B,0,KEY_RIGHT,KEY_B,0);Slot_CartBack();CHECK(slot_addon==0);
+    {SlotGameOptions game;char path[256];CHECK(Slot_OptionsPath(path));CHECK(Slot_GameLoad(path,&game));CHECK(game.features==1);}
     slot_platform=1;slot_addon=0;
     events(KEY_RIGHT,KEY_B,0,0,0);Slot_CartBack();CHECK(slot_addon==0 && mock_event==0);
     slot_platform=2;Slot_CartBack();CHECK(mock_event==0);
@@ -606,6 +614,7 @@ static void carousel_loop_tests(void)
 }
 #include "theme_loader_cases.h"
 #include "omega_font_title_cases.h"
+#include "game_options_cases.h"
 __declspec(dllexport) unsigned Slot_HostCheckCount(void){return checks;}
 __declspec(dllexport) int main(int argc,char **argv)
 {
@@ -614,7 +623,7 @@ __declspec(dllexport) int main(int argc,char **argv)
     if(memory!=(void*)SLOT_CUSTOM_BASE){printf("Cannot map mock PSRAM\n");return 2;}
     slot_frame=(uint16_t*)pReadCache;f_mkdir("/SYSTEM");f_mkdir(SLOT_DIR);
     config_tests();cartridge_settings_tests();image_tests();scan_tests();username_tests();menu_tests();refinement_tests();draw_cache_tests();streaming_tests();eject_tests();carousel_loop_tests();
-    omega_font_title_tests();custom_theme_tests();
+    omega_font_title_tests();custom_theme_tests();game_options_tests();
     printf("Frontend host integration: %u checks, %u failed\n",checks,failed);
     VirtualFree(memory,0,MEM_RELEASE);return failed?1:0;
 }

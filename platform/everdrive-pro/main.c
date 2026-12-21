@@ -149,6 +149,11 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
         Slot_Message("Game path is too long","B: return");wait_btn();return 0;
     }
     mailbox.action=SLOT_ED_LAUNCH;mailbox.platform=Slot_GamePlatform(index);
+    SlotGameOptions game={0};
+    if(!mailbox.platform && !Slot_GameLoad(mailbox.path,&game)){
+        Slot_Message("Game options unavailable","Check the SD card");wait_btn();return 0;
+    }
+    ed_fci_wr(SLOT_ED_GAME_FCI,&game,sizeof(game));
     SlotEdHotkeys keys={SLOT_ED_KEYS_MAGIC,slot_return_key,slot_menu_keys,gl_reset_on,0};
     keys.check=~(keys.magic^keys.hold^keys.menu^keys.enabled);
     ed_fci_wr(SLOT_ED_KEYS_FCI,&keys,sizeof(keys));

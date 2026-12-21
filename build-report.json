@@ -2,10 +2,10 @@
   {
     "target": "omega",
     "file": "ezkernel.bin",
-    "bytes": 1758076,
+    "bytes": 1743268,
     "budget_bytes": 2097152,
-    "headroom_bytes": 339076,
-    "sha256": "336355b89d206bb52a82774dfe16616db8dfe1ec5d1f3b83aa61e99b7b2ac217",
+    "headroom_bytes": 353884,
+    "sha256": "e48efcc3833ab4bebf8f7f576a18e8ab07dbd2f78dd265a97961a6c77140bd21",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,
@@ -18,10 +18,10 @@
   {
     "target": "omega-de",
     "file": "ezkernelnew.bin",
-    "bytes": 1759100,
+    "bytes": 1744244,
     "budget_bytes": 2097152,
-    "headroom_bytes": 338052,
-    "sha256": "86b51807c156d8079b934b777cf8985471bfd9adc1f829e648b655529da828a8",
+    "headroom_bytes": 352908,
+    "sha256": "d8ee54d43a5ec2859a5fc48e6ad039b1232231f4f24190172ea477d3c2e876c4",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,

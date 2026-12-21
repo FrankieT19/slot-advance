@@ -1,6 +1,6 @@
 {
   "status": "pass",
-  "checks": 3420,
+  "checks": 3481,
   "failed": 0,
   "custom_themes": "Header/payload CRC, bounded startup reads, missing/corrupt/unsupported fallback, four-theme cycling, no SD reads during drawing, partial/full comparisons across all systems/styles/fonts.",
   "font_titles": "Omega menu controls and persistence, exact Unscii glyphs, long-title truncation and incremental title redraw.",

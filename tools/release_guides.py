@@ -42,7 +42,7 @@ If Cart Studio downloads labels.zip instead of writing to the card,
 extract it and copy its Labels folder to the top level of the card
 before running Label Converter.'''
         saves = 'EverDrive saves remain in the edgba/gamedata folder.'
-        options = '''Press B to go back within menus. It does nothing on the game shelf.
+        options = '''Press B on a GBA game to open its game options, or to go back in menus.
 Press Select on a game to add it to favourites or remove it from favourites.
 You can change the font and turn game titles on or off in Settings.
 To set the clock or change cartridge options, open Settings and choose
@@ -93,9 +93,9 @@ top-level folder, then click Convert labels and shells. Wait for Done
 before safely ejecting the card. You do not need to eject it between
 using Cart Studio and running the converter.'''
         saves = 'EZ-FLASH saves remain in SYSTEM/SAVER: .sav for GBA and .esv for GB/GBC.'
-        options = '''Press B to go back within menus. On a GBA game's shelf, it opens that
-game's boot options. For GBA in-game shortcuts, open Settings and set
-Boot mode to Addons. This is the default setting.
+        options = '''Press B on a GBA game to open its game options, or to go back in menus.
+For GBA in-game shortcuts, Boot mode must be Addons. This is the default.
+You can change the font and turn game titles on or off in Settings.
 To set the clock, open Settings and choose Set date and time. Choose
 Cartridge settings to change the other EZ-FLASH hardware options.'''
         recovery = ''
@@ -127,6 +127,12 @@ Press L or R to change shelves. Press A to play and Start to open Settings.
 In Settings, press Up or Down to choose an item and A to open or change it.
 Press B to return to the previous menu.
 {options}
+
+Game options remembers In-game features and Save type for each GBA game.
+Press A or Left/Right to change a choice and B to close. Changes save
+immediately. Default follows your usual boot mode. Off disables in-game
+features for that game (Clean boot on Omega, Safe boot on EverDrive).
+Leave Save type on Auto unless a game needs a specific type.
 
 While playing, press Start and Select together to open the in-game menu.
 Hold Select for three seconds to return to the shelf with the eject animation.

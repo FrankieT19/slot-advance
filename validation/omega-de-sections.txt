@@ -3,13 +3,13 @@ section                size        addr
 .crt0                   528   134217728
 .init                    12   134218256
 .plt                      0   134218268
-.text                110488   134218272
-.fini                    12   134328760
-.rodata             1627672   134328776
-.ctors                    0   135956448
-.dtors                    0   135956448
-.eh_frame                 4   135956448
-.gcc_except_table         0   135956452
+.text                112496   134218272
+.fini                    12   134330768
+.rodata             1610808   134330784
+.ctors                    0   135941592
+.dtors                    0   135941592
+.eh_frame                 4   135941592
+.gcc_except_table         0   135941596
 .iwram                12752    50331648
 .bss                   2316    50344400
 .data                  7516    50346716
@@ -29,16 +29,16 @@ section                size        addr
 .sbss                249904    33554432
 .pad                      8    33804336
 .comment                 59           0
-.debug_aranges         4312           0
-.debug_info          246023           0
-.debug_abbrev         14710           0
-.debug_line          136526           0
-.debug_frame          12824           0
-.debug_str            43083           0
+.debug_aranges         4400           0
+.debug_info          268632           0
+.debug_abbrev         14727           0
+.debug_line          139741           0
+.debug_frame          13160           0
+.debug_str            43429           0
 .ARM.attributes          44           0
-.debug_loclists       98506           0
-.debug_rnglists        8320           0
+.debug_loclists      100597           0
+.debug_rnglists        8538           0
 .debug_line_str         804           0
-Total               2576431
+Total               2590495
 
 

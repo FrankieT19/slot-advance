@@ -106,3 +106,18 @@ python tools/package.py --output-dir dist --everdrive-dir work/pro-release
 All three ZIPs use the same version and `tools/release_guides.py` for their
 installation text. Publish them as separate assets on one release. The local
 release audit is in [the cartridge comparison](CARTRIDGE_PARITY.md).
+
+## Per-game GBA options checks
+
+The frontend host suites include the popup, release gating, persisted choices,
+Omega native MDE compatibility and Pro favourites. The Pro bridge also has
+focused transaction tests and an independent test of the actual native ROM
+configuration routines:
+
+```powershell
+python tools/test_everdrive_game_options.py --tcc ../tcc/tcc
+python tools/test_everdrive_romconfig.py --stock-menu ../ed-pro-sdk/menu.gba --core ../mgba-core/mgba_libretro.dll
+```
+
+These use disposable fixtures and do not access an inserted SD card. Physical
+Normal/Safe/Clean/Addons launches and saving still require cartridge testing.

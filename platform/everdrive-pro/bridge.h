@@ -15,6 +15,10 @@ enum { SLOT_ED_IDLE, SLOT_ED_LAUNCH, SLOT_ED_BROWSER };
 /* Native v26.1026 launch modes: 0 normal, 1 safe, 2 Mode-A, 3 Mode-B.
    Safe and Mode-B bypass the native in-game-menu installer. */
 #define SLOT_ED_NATIVE_NORMAL 0u
+#define SLOT_ED_NATIVE_SAFE 1u
+#define SLOT_ED_GAME_ADDRESS 0x08061060u
+#define SLOT_ED_GAME_FCI 0x04061060u
+#include "slot_game_options.h"
 
 typedef struct {
     uint32_t magic,action,platform,boot_mode;
