@@ -73,6 +73,51 @@ def stock_layer(stock,name):
     image.putdata([(*rgb555(v),0 if v==0x8000 else 255) for v in stock[name]])
     return image
 
+# Upstream slot_chrome.rs semantic colours, plus the light palette already
+# used by slot. advance's untextured renderer in generate_assets.py.
+FLAT_PALETTES={
+    'dark':{'housing':(0x24,0x24,0x29),'recess':(0x1a,0x1a,0x1d),
+            'opening':(0x05,0x05,0x08),'edge':(0x4d,0x4d,0x57)},
+    'light':{'housing':(0xe0,0xe0,0xdc),'recess':(0xc5,0xc5,0xc2),
+             'opening':(0x42,0x42,0x47),'edge':(0xaa,0xaa,0xad)}}
+
+def native_colour(rgb):
+    levels=tuple(code*255//31 for code in range(32))
+    return tuple(min(levels,key=lambda value:abs(value-c)) for c in rgb)
+
+def shaded_housing_average(back,front):
+    # Average the actual displayed plastic, including highlights and shadows.
+    # Light is averaged before sRGB encoding; metal and the empty opening are
+    # not plastic and must not pull the result towards silver or black.
+    back=decode_pixels(encode_pixels(back,True),(240,19))
+    front=decode_pixels(encode_pixels(front,True),(240,19))
+    def linear(c):
+        v=c/255;return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+    totals=[0.,0.,0.];count=0
+    for y in range(19):
+        for x in range(240):
+            pixel=front.getpixel((x,y))
+            if pixel[3]<128:
+                if y>=9 or screw_pixel(x,y):continue
+                pixel=back.getpixel((x,y))
+            if pixel[3]<128:continue
+            for channel in range(3):totals[channel]+=linear(pixel[channel])
+            count+=1
+    def srgb(v):return 255*(12.92*v if v<=.0031308 else 1.055*v**(1/2.4)-.055)
+    return native_colour(tuple(srgb(v/count) for v in totals))
+
+def flat_slot_palette(housing,tone):
+    source=FLAT_PALETTES[tone];reference=source['housing'];result={'housing':housing}
+    for role in ('recess','opening','edge'):
+        colour=[]
+        for target,base,value in zip(housing,reference,source[role]):
+            # Preserve the source's tonal relationships instead of forcing
+            # a near-black slit or a one-step rim on every chosen colour.
+            colour.append(target*value/base if value<=base else
+                          target+(255-target)*(value-base)/(255-base))
+        result[role]=native_colour(colour)
+    return result
+
 @lru_cache(maxsize=16)
 def tinted_layers(tint):
     from collections import Counter
@@ -121,17 +166,20 @@ def tinted_layers(tint):
                     r,g,b=(max(0,min(255,c+d)) for c,d in zip((r,g,b),delta))
                 pixels.append((r,g,b,a))
         image.putdata(pixels)
-    # Flat geometry has one continuous housing colour, including the well.
-    # Only the actual aperture and single-pixel lip need separate colours.
-    flat=[]
-    rim=tuple(min(31,max(0,(c>>3)+(1 if luminance(target)<200 else -1)))*255//31 for c in target)
-    opening=tuple(round(c*.10) for c in target)
+    # Restore upstream's four flat colour roles and its continuous curved
+    # opening. Existing native masks retain the original one-third geometry.
+    flat=[];palette=flat_slot_palette(shaded_housing_average(*converted),tone)
     for layer in ('back','front'):
         values=stock[f'flat_{layer}_dark'];pixels=[]
-        for value in values:
+        for position,value in enumerate(values):
             if value==0x8000:pixels.append((0,0,0,0));continue
-            colour=opening if layer=='back' and value==0x0400 else rim if value==0x2929 else native_target
-            pixels.append((*colour,255))
+            x,y=position%240,position//240
+            if value==0x2929:role='edge'
+            elif layer=='front':role='housing'
+            elif value==0x0400 or (83<=x<158 and y>=5):role='opening'
+            elif y==0:role='housing'
+            else:role='recess'
+            pixels.append((*palette[role],255))
         image=Image.new('RGBA',(240,19));image.putdata(pixels);flat.append(image)
     result=[]
     for back,front in (converted,flat):
@@ -150,8 +198,10 @@ def build_theme(image,tint=BLACK,preserve=True):
     panel=tuple(round(c*.22+(24 if dark else 238)*.78) for c in tint)
     selection=tuple(round(c*.75+(215 if dark else 36)*.25) for c in tint)
     shadow=tuple(round(c*.75) for c in average)
-    palette=[contrast(tint),contrast(average),panel,contrast(panel),selection,contrast(selection),shadow,tint]
-    payload=encode_pixels(background)+b''.join(tinted_layers(tint))
+    layers=tinted_layers(tint)
+    housing=rgb555(struct.unpack_from('<H',layers[3],(10*240+10)*2)[0])
+    palette=[contrast(housing),contrast(average),panel,contrast(panel),selection,contrast(selection),shadow,tint]
+    payload=encode_pixels(background)+b''.join(layers)
     assert len(payload)==PAYLOAD_BYTES
     header=HEADER.pack(b'SLTTHM1\0',240,160,PAYLOAD_BYTES,*map(colour555,palette),0,0)
     checksum=zlib.crc32(payload,zlib.crc32(header[:32]))

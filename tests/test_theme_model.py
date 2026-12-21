@@ -23,16 +23,46 @@ class ThemeTests(unittest.TestCase):
             with self.assertRaises(ValueError):validate_theme(bytes(damaged))
         for length in [0,39,40,113319]:
             with self.assertRaises(ValueError):validate_theme(data[:length])
-    def test_plastic_mean_matches_in_both_styles(self):
-        for tint in ['#242429','#e0e0dc','#426980','#c43c69','#267830','#000000','#ffffff']:
-            layers=tinted_layers(parse_colour(tint));means=[]
-            for front in (layers[1],layers[3]):
-                image=decode_pixels(front,(240,19));points=housing_positions(image)
-                means.append([sum(image.getpixel(p)[c] for p in points)/len(points) for c in range(3)])
-            for a,b in zip(*means):self.assertLessEqual(abs(a-b),3,(tint,means))
-            target=rgb555(colour555(tuple(max(8,min(247,c)) for c in parse_colour(tint))))
-            for mean in means:
-                for a,b in zip(mean,target):self.assertLessEqual(abs(a-b),4,(tint,means,target))
+    def test_flat_housing_averages_highlights_and_shadows(self):
+        def linear(value):
+            value/=255
+            return value/12.92 if value<=.04045 else ((value+.055)/1.055)**2.4
+        def srgb(value):
+            return 255*(12.92*value if value<=.0031308 else 1.055*value**(1/2.4)-.055)
+        for tint in ('#242429','#e0e0dc','#426980','#c43c69','#267830','#000000','#ffffff'):
+            layers=tinted_layers(parse_colour(tint))
+            back,front,_,flat=[decode_pixels(layer,(240,19)) for layer in layers]
+            plastic=[]
+            for y in range(19):
+                for x in range(240):
+                    if front.getpixel((x,y))[3]:plastic.append(front.getpixel((x,y))[:3])
+                    elif y<9 and not screw_pixel(x,y):plastic.append(back.getpixel((x,y))[:3])
+            average=[srgb(sum(linear(pixel[c]) for pixel in plastic)/len(plastic)) for c in range(3)]
+            actual=flat.getpixel((10,10))[:3]
+            for a,b in zip(average,actual):self.assertLessEqual(abs(a-b),4.5,(tint,average,actual))
+            if tint in ('#242429','#426980'):
+                points=housing_positions(front)
+                old_mean=sum(luminance(front.getpixel(p)[:3]) for p in points)/len(points)
+                self.assertGreater(luminance(actual),old_mean+4)
+
+    def test_original_flat_palette_relationships_are_preserved(self):
+        self.assertEqual(FLAT_PALETTES['dark'],{
+            'housing':(36,36,41),'recess':(26,26,29),
+            'opening':(5,5,8),'edge':(77,77,87)})
+        for tone in ('dark','light'):
+            reference=FLAT_PALETTES[tone]
+            mapped=flat_slot_palette(reference['housing'],tone)
+            for role in ('recess','opening','edge'):
+                self.assertEqual(mapped[role],native_colour(reference[role]))
+
+    def test_footer_ink_uses_the_finished_housing_tone(self):
+        tint='#8f8f8f';layers=tinted_layers(parse_colour(tint))
+        housing=decode_pixels(layers[3],(240,19)).getpixel((10,10))[:3]
+        self.assertLess(luminance(parse_colour(tint)),145)
+        self.assertGreater(luminance(housing),145)
+        data=build_theme(Image.new('RGB',SIZE,'navy'),tint)
+        self.assertEqual(validate_theme(data)[4],colour555((24,24,28)))
+
     def test_screw_mask_is_tight_and_plastic_is_coloured(self):
         stock=json.loads((RESOURCES/'stock.json').read_text())
         metal=stock_layer(stock,'real_back_dark')
@@ -58,8 +88,7 @@ class ThemeTests(unittest.TestCase):
             front=decode_pixels(tinted_layers(parse_colour(tint))[1],(240,19))
             self.assertGreaterEqual(spread(front),spread(source)*.8)
 
-    def test_flat_well_matches_body_and_back_is_complete(self):
-        stock=json.loads((RESOURCES/'stock.json').read_text())
+    def test_flat_opening_fills_the_curve_and_keeps_four_tones(self):
         for tint in ('#242429','#e0e0dc','#426980','#c43c69'):
             layers=tinted_layers(parse_colour(tint))
             for offset in (0,2):
@@ -68,8 +97,15 @@ class ThemeTests(unittest.TestCase):
                     for x in range(240):
                         if front.getpixel((x,y))[3]:self.assertEqual(back.getpixel((x,y)),front.getpixel((x,y)))
             back=decode_pixels(layers[2],(240,19));front=decode_pixels(layers[3],(240,19))
-            self.assertEqual(back.getpixel((120,10)),front.getpixel((10,10)))
-            self.assertLess(luminance(back.getpixel((120,3))[:3]),luminance(front.getpixel((10,10))[:3]))
+            body=front.getpixel((10,10))[:3];opening=back.getpixel((120,3))[:3]
+            recess=back.getpixel((76,3))[:3];rim=back.getpixel((120,14))[:3]
+            self.assertEqual(back.getpixel((120,10))[:3],opening)
+            self.assertEqual(len({body,opening,recess,rim}),4)
+            self.assertNotEqual(opening,(0,0,0))
+            self.assertLess(luminance(opening),luminance(recess))
+            self.assertLess(luminance(recess),luminance(body))
+            self.assertGreater(abs(luminance(rim)-luminance(body)),20)
+            if tint=='#e0e0dc':self.assertGreaterEqual(min(opening),57)
 
     def test_settings_footer_matches_home_on_both_backends(self):
         preview=Preview()

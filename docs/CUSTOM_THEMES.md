@@ -48,17 +48,27 @@ and file table. Compile-time assertions check these boundaries. No full-screen
 buffer is added to EWRAM.
 
 The Windows preview DLLs compile the actual `slot_render.h` and shelf renderer.
-A GBA fixture checks all 38,400 RGB555 pixels against them in mGBA across both
-backends, fonts, cartridge styles, title visibility and Home/Settings screens.
+A GBA fixture checks all 38,400 RGB555 pixels against them in mGBA across Black, White and custom
+colours, both backends, fonts, cartridge styles, title visibility and Home/Settings
+screens.
 Filesystem integration tests cover configuration persistence, failed reads,
 corruption, incremental redraw and the absence of SD reads during drawing.
 Physical-cartridge performance and installation still require hardware tests.
 
 The realistic tint keeps local shading differences instead of compressing
-texture contrast. Its mask preserves only the metal screw pixels. Flat mode
-uses a continuous housing colour, a distinct aperture and a one-pixel lip.
-The two styles target the same quantised housing colour; pure black/white
-leave one native colour step of headroom for detail.
+texture contrast. Its mask preserves only the metal screw pixels. The flat
+housing uses a linear-light average of the complete visible realistic plastic,
+including highlights and shadows, and excluding the metal and empty opening.
+It is rounded to the nearest displayed GBA colour. Pure black/white leave one
+native colour step of headroom for realistic texture.
+
+Flat mode retains the separate housing, recess, opening and rim roles from
+[slot's original renderer](https://github.com/slot-cfw/slot/blob/main/crates/slot-ui/src/slot_chrome.rs).
+Dark uses its original palette relationships; light uses the existing light
+counterparts in slot. advance. Colour changes preserve those relationships,
+rather than forcing a black slit and a faint rim. The opening continues down
+through the curved cut-out, as it does upstream. Footer text contrast is chosen
+against the finished housing colour.
 
 Each base includes its finished foreground. Screens that draw only the base,
 including Settings, therefore show the complete footer on existing firmware.
