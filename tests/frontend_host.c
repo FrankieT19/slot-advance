@@ -382,10 +382,10 @@ static void menu_tests(void)
     events(KEY_DOWN,KEY_A,KEY_B,0,0);Slot_SettingsMenu();
     CHECK(slot_skeuo==0);CHECK(mock_event==3);
     events(KEY_A,KEY_B,0,0,0);Slot_SettingsMenu();CHECK(slot_theme==1);
-    events(KEY_UP,KEY_UP,KEY_UP,KEY_UP,KEY_UP);mock_keys[5]=KEY_UP;mock_keys[6]=KEY_A;mock_keys[7]=KEY_B;
+    events(KEY_UP,KEY_UP,KEY_UP,KEY_UP,KEY_UP);mock_keys[5]=KEY_UP;mock_keys[6]=KEY_UP;mock_keys[7]=KEY_UP;mock_keys[8]=KEY_A;mock_keys[9]=KEY_B;
     Slot_SettingsMenu();CHECK(!slot_clock_visible);
     slot_clock_visible=1;Slot_ReadConfig();CHECK(!slot_clock_visible);
-    events(KEY_UP,KEY_UP,KEY_UP,KEY_UP,KEY_UP);mock_keys[5]=KEY_UP;mock_keys[6]=KEY_A;mock_keys[7]=KEY_B;
+    events(KEY_UP,KEY_UP,KEY_UP,KEY_UP,KEY_UP);mock_keys[5]=KEY_UP;mock_keys[6]=KEY_UP;mock_keys[7]=KEY_UP;mock_keys[8]=KEY_A;mock_keys[9]=KEY_B;
     Slot_SettingsMenu();CHECK(slot_clock_visible);
     slot_platform=0;slot_count=1;slot_addon=0;
     events(KEY_RIGHT,KEY_B,0,0,0);Slot_CartBack();CHECK(slot_addon==1);
@@ -604,14 +604,17 @@ static void carousel_loop_tests(void)
         }
     }
 }
+#include "theme_loader_cases.h"
+#include "omega_font_title_cases.h"
 __declspec(dllexport) unsigned Slot_HostCheckCount(void){return checks;}
 __declspec(dllexport) int main(int argc,char **argv)
 {
     void *memory;if(argc!=2)return 2;snprintf(card_root,sizeof(card_root),"%s",argv[1]);
-    memory=VirtualAlloc((void*)SLOT_CACHE_BASE,0x30000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
-    if(memory!=(void*)SLOT_CACHE_BASE){printf("Cannot map mock PSRAM\n");return 2;}
+    memory=VirtualAlloc((void*)SLOT_CUSTOM_BASE,0x09000000-SLOT_CUSTOM_BASE,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+    if(memory!=(void*)SLOT_CUSTOM_BASE){printf("Cannot map mock PSRAM\n");return 2;}
     slot_frame=(uint16_t*)pReadCache;f_mkdir("/SYSTEM");f_mkdir(SLOT_DIR);
     config_tests();cartridge_settings_tests();image_tests();scan_tests();username_tests();menu_tests();refinement_tests();draw_cache_tests();streaming_tests();eject_tests();carousel_loop_tests();
+    omega_font_title_tests();custom_theme_tests();
     printf("Frontend host integration: %u checks, %u failed\n",checks,failed);
     VirtualFree(memory,0,MEM_RELEASE);return failed?1:0;
 }

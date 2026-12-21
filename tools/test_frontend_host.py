@@ -36,6 +36,8 @@ def main():
         C.windll.kernel32.FreeLibrary.argtypes=[C.c_void_p];C.windll.kernel32.FreeLibrary(handle)
         assert code==0,'Frontend host integration failed'
         report={'status':'pass','checks':checks,'failed':0,
+                'custom_themes':'Header/payload CRC, bounded startup reads, missing/corrupt/unsupported fallback, four-theme cycling, no SD reads during drawing, partial/full comparisons across all systems/styles/fonts.',
+                'font_titles':'Omega menu controls and persistence, exact Unscii glyphs, long-title truncation and incremental title redraw.',
                 'steady_stream_frames':stream_frames,'steady_visible_cache_misses':stream_misses,
                 'streaming_checks':'Twenty-game holds/reversals across both styles and all systems, 24-row reads, no partial image exposure, cancel/retry, missing/malformed/failing reads; 36 endpoint image comparisons and 288 full-versus-incremental comparisons.',
                 'scope':'Actual common/slot_frontend.h with mocked hardware/SD IO, real converter BMPs, settings faults, streaming cache, empty/missing/error/512-entry shelves, launch delegation and menus. Does not measure physical SD latency.'}

@@ -1,7 +1,9 @@
 {
   "status": "pass",
-  "checks": 2729,
+  "checks": 3420,
   "failed": 0,
+  "custom_themes": "Header/payload CRC, bounded startup reads, missing/corrupt/unsupported fallback, four-theme cycling, no SD reads during drawing, partial/full comparisons across all systems/styles/fonts.",
+  "font_titles": "Omega menu controls and persistence, exact Unscii glyphs, long-title truncation and incremental title redraw.",
   "steady_stream_frames": 750,
   "steady_visible_cache_misses": 0,
   "streaming_checks": "Twenty-game holds/reversals across both styles and all systems, 24-row reads, no partial image exposure, cancel/retry, missing/malformed/failing reads; 36 endpoint image comparisons and 288 full-versus-incremental comparisons.",

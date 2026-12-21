@@ -9,10 +9,13 @@
 #include "slot_username.h"
 #include "slot_hotkeys.h"
 #include "slot_assets.h"
+#include "slot_unscii.h"
 #ifdef SLOT_EVERDRIVE_PRO
-#include "unscii.h"
-static unsigned slot_chunky_font=1,slot_show_titles;
+static unsigned slot_chunky_font=1;
+#else
+static unsigned slot_chunky_font;
 #endif
+static unsigned slot_show_titles;
 #ifdef __arm__
 #include <gba_base.h>
 #include <gba_dma.h>
@@ -38,7 +41,8 @@ static void Slot_DecodeBMP555(uint16_t *pixels,unsigned count)
 {while(count--){unsigned c=*pixels;*pixels++=c==0x7c1f?SLOT_KEY:((c&31)<<10)|(c&0x3e0)|((c>>10)&31);}}
 #endif
 static uint16_t *slot_frame;
-static unsigned slot_theme; /* 0 wood, 1 dark, 2 light */
+static unsigned slot_theme; /* 0 wood, 1 dark, 2 light, 3 custom */
+#include "slot_custom_theme.h"
 static unsigned slot_platform;
 #ifdef SLOT_EVERDRIVE_PRO
 enum { SLOT_FAVOURITES=3, SLOT_SHELF_COUNT=4 };
@@ -76,7 +80,12 @@ static const uint16_t *const slot_flat_fallbacks[3] = {slot_flat_gba,slot_flat_g
 static const uint16_t *Slot_Fallback(unsigned platform) {return slot_skeuo?slot_fallbacks[platform]:slot_flat_fallbacks[platform];}
 static const unsigned slot_widths[3] = {120,104,104};
 static const unsigned slot_heights[3] = {71,112,112};
-static uint16_t Slot_Ink(void) { return slot_theme == 2 ? SLOT_RGB(40,40,48) : SLOT_RGB(244,239,226); }
+static uint16_t Slot_Ink(void) { return Slot_CustomActive()?slot_custom_colours[SLOT_CT_INK]:slot_theme == 2 ? SLOT_RGB(40,40,48) : SLOT_RGB(244,239,226); }
+static uint16_t Slot_FooterInk(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_FOOTER]:Slot_Ink();}
+static uint16_t Slot_PanelGround(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_PANEL]:slot_theme==1?SLOT_RGB(54,54,59):SLOT_RGB(245,245,241);}
+static uint16_t Slot_PanelInk(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_PANEL_INK]:slot_theme==1?0x7fff:SLOT_RGB(43,41,39);}
+static uint16_t Slot_SelectionGround(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_SELECTION]:SLOT_RGB(74,64,59);}
+static uint16_t Slot_SelectionInk(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_SELECTION_INK]:0x7fff;}
 static uint16_t Slot_Ground(void) {return slot_theme==1?0:SLOT_RGB(235,235,231);}
 static void Slot_Pixel(int x,int y,uint16_t colour)
 {
@@ -95,28 +104,16 @@ static void SLOT_FAST Slot_Text(const char *text,int x,int y,uint16_t colour)
     while((c=(unsigned char)*text++)) {
         if(c<32 || c>126) c='?';
         for(row=0;row<12;row++) for(col=0;col<8;col++){
-#ifdef SLOT_EVERDRIVE_PRO
             unsigned bits=slot_chunky_font?(row>=2 && row<10?slot_unscii[c-32][row-2]:0):slot_font[c][row];
-#else
-            unsigned bits=slot_font[c][row];
-#endif
             if((bits&(128>>col)) && (unsigned)(x+col)<240 && (unsigned)(y+row)<160) slot_frame[(y+row)*240+x+col]=colour;
         }
-#ifdef SLOT_EVERDRIVE_PRO
         x+=slot_chunky_font?8:6;
-#else
-        x+=6;
-#endif
         if(x>=240) break;
     }
 }
 static unsigned Slot_TextWidth(const char *text)
 {
-#ifdef SLOT_EVERDRIVE_PRO
     return strlen(text)*(slot_chunky_font?8:6);
-#else
-    return strlen(text)*6;
-#endif
 }
 static void Slot_Centred(const char *text,int y,uint16_t colour)
 {
@@ -180,11 +177,12 @@ static void SLOT_FAST Slot_Band(const uint16_t *src,int y)
 static void Slot_BackgroundRange(int top,int bottom)
 {
     slot_redraw_top=top;slot_redraw_bottom=bottom;
-    if(slot_theme==0) SLOT_COPY(slot_frame+top*240,slot_background+top*240,(bottom-top)*240*2);
+    if(Slot_CustomActive())SLOT_COPY(slot_frame+top*240,slot_custom_pixels+top*240,(bottom-top)*240*2);
+    else if(slot_theme==0) SLOT_COPY(slot_frame+top*240,slot_background+top*240,(bottom-top)*240*2);
     else Slot_Rect(0,top,240,bottom-top,Slot_Ground());
-    if(bottom>141) Slot_Band(slot_skeuo?(slot_theme==2?slot_back_light:slot_back_dark):(slot_theme==2?slot_back_flat_light:slot_back_flat_dark),141);
+    if(bottom>141) Slot_Band(Slot_CustomActive()?slot_custom_pixels+38400+(slot_skeuo?0:9120):slot_skeuo?(slot_theme==2?slot_back_light:slot_back_dark):(slot_theme==2?slot_back_flat_light:slot_back_flat_dark),141);
 }
-static void Slot_Front(void) {Slot_Band(slot_skeuo?(slot_theme==2?slot_front_light:slot_front_dark):(slot_theme==2?slot_front_flat_light:slot_front_flat_dark),141);}
+static void Slot_Front(void) {Slot_Band(Slot_CustomActive()?slot_custom_pixels+38400+(slot_skeuo?4560:13680):slot_skeuo?(slot_theme==2?slot_front_light:slot_front_dark):(slot_theme==2?slot_front_flat_light:slot_front_flat_dark),141);}
 static void Slot_Background(void) { Slot_BackgroundRange(0,160); }
 static inline void Slot_RecordSpan(int y,int left,int right)
 {
@@ -233,7 +231,8 @@ static void SLOT_FAST Slot_BeginShelfPaint(void)
                 if(j<next->count && next->left[j]<=cursor)cursor=next->right[j]<right?next->right[j]:right;
                 else {
                     if(j<next->count && next->left[j]<gap)gap=next->left[j];
-                    if(slot_theme==0)SLOT_COPY(slot_frame+y*240+cursor,slot_background+y*240+cursor,(gap-cursor)*2);
+                    if(Slot_CustomActive())SLOT_COPY(slot_frame+y*240+cursor,slot_custom_pixels+y*240+cursor,(gap-cursor)*2);
+                    else if(slot_theme==0)SLOT_COPY(slot_frame+y*240+cursor,slot_background+y*240+cursor,(gap-cursor)*2);
                     else Slot_Rect(cursor,y,gap-cursor,1,Slot_Ground());
                     cursor=gap;
                 }
@@ -245,14 +244,9 @@ static void SLOT_FAST Slot_EndShelf(void){SlotCoverage *previous=slot_covered;sl
 static void Slot_Clock(void)
 {
     /* DS Style glyphs are 6 pixels wide and 12 high, with no resampling. */
-#ifdef SLOT_EVERDRIVE_PRO
     char username[SLOT_USERNAME_MAX+1];snprintf(username,sizeof(username),"%.*s",slot_chunky_font?7:SLOT_USERNAME_MAX,slot_username);
-    Slot_Text(username,6,145,Slot_Ink());
-    if(slot_clock_visible)Slot_Text(slot_time,234-(int)Slot_TextWidth(slot_time),145,Slot_Ink());
-#else
-    Slot_Text(slot_username,6,145,Slot_Ink());
-    if(slot_clock_visible)Slot_Text(slot_time,204,145,Slot_Ink());
-#endif
+    Slot_Text(username,6,145,Slot_FooterInk());
+    if(slot_clock_visible)Slot_Text(slot_time,234-(int)Slot_TextWidth(slot_time),145,Slot_FooterInk());
 }
 static void Slot_BlankShelf(void)
 {
@@ -309,7 +303,7 @@ static void SLOT_FAST Slot_CartQ8(const uint16_t *pixels,unsigned platform,int c
         if(slot_skeuo && scale>=95*256 && !drop){Slot_RecordSpan(y+h+2,centre-w/2+5,centre-w/2+w-5);Slot_RecordSpan(y+h+3,centre-w/2+5,centre-w/2+w-5);}
         return;
     }
-    if(slot_skeuo && scale>=95*256 && drop==0) Slot_Rect(centre-w/2+5,y+h+2,w-10,2,slot_theme==2?SLOT_RGB(200,200,196):slot_theme==0?SLOT_RGB(24,21,21):0);
+    if(slot_skeuo && scale>=95*256 && drop==0) Slot_Rect(centre-w/2+5,y+h+2,w-10,2,Slot_CustomActive()?slot_custom_colours[SLOT_CT_SHADOW]:slot_theme==2?SLOT_RGB(200,200,196):slot_theme==0?SLOT_RGB(24,21,21):0);
     Slot_Image(pixels,slot_widths[platform],slot_heights[platform],centre-w/2,y,w,h);
 }
 static void Slot_Cart(const uint16_t *pixels,unsigned platform,int centre,int scale,int drop)
@@ -318,12 +312,12 @@ static void Slot_SettingsPage(const char *title,const char *const *labels,const 
 {
     unsigned top=selected>4?selected-4:0,i; char row[48];
     Slot_Background();
-    Slot_Rect(18,17,204,124,slot_theme==1?SLOT_RGB(54,54,59):SLOT_RGB(245,245,241));
-    Slot_Text(title,30,24,slot_theme==1?0x7fff:SLOT_RGB(43,41,39));
+    Slot_Rect(18,17,204,124,Slot_PanelGround());
+    Slot_Text(title,30,24,Slot_PanelInk());
     for(i=0;i<6 && top+i<total;i++) {
         unsigned n=top+i; int y=47+i*14;
-        uint16_t ink=slot_theme==1?0x7fff:SLOT_RGB(43,41,39);
-        if(n==selected) { Slot_Rect(25,y-2,190,12,SLOT_RGB(74,64,59)); ink=0x7fff; }
+        uint16_t ink=Slot_PanelInk();
+        if(n==selected) { Slot_Rect(25,y-2,190,12,Slot_SelectionGround()); ink=Slot_SelectionInk(); }
         Slot_Text(labels[n],31,y-1,ink);
         snprintf(row,sizeof(row),"%s",values[n]);
         Slot_Text(row,207-(int)Slot_TextWidth(row),y-1,ink);

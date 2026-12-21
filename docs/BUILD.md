@@ -16,6 +16,10 @@ The hardware-required kernel names remain `ezkernel.bin` and `ezkernelnew.bin`. 
 
 ## Artwork converter
 
+The custom-background editor and its standalone EXE build are documented in
+[Custom backgrounds](CUSTOM_THEMES.md). It uses the same firmware renderer for
+its preview and stores a shared, preconverted theme on the SD card.
+
 On Windows, use the standalone application bundled in each model's release ZIP. To run the source on another platform:
 
 ```sh

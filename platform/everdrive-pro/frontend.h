@@ -49,6 +49,8 @@ static const char *slot_toast;
 static unsigned slot_toast_start;
 #include "favourites.h"
 
+#include "slot_theme_io.h"
+
 static void Slot_ReadUsername(void)
 {
     unsigned char data[64];UINT got;FRESULT result;
@@ -68,8 +70,8 @@ static void Slot_PresentShelf(void)
     const char *text=slot_toast;
     if(text && slot_redraw_top<23){
         int width=(int)Slot_TextWidth(text)+20;
-        Slot_Rect((240-width)/2,5,width,18,slot_theme==2?SLOT_RGB(232,228,220):SLOT_RGB(40,33,34));
-        Slot_Centred(text,8,Slot_Ink());
+        Slot_Rect((240-width)/2,5,width,18,Slot_CustomActive()?Slot_PanelGround():slot_theme==2?SLOT_RGB(232,228,220):SLOT_RGB(40,33,34));
+        Slot_Centred(text,8,Slot_CustomActive()?Slot_PanelInk():Slot_Ink());
     }
     Slot_Present();
 }
@@ -287,7 +289,7 @@ static void Slot_DrawShelf(int centre_index,int progress,int drop,unsigned ticks
 static void Slot_ConfigSet(const char *name,unsigned value)
 {
     if(!strcmp(name,"Skeuomorphic") && value<2)slot_skeuo=value;
-    else if(!strcmp(name,"Theme") && value<3) slot_theme=value;
+    else if(!strcmp(name,"Theme") && value<4) slot_theme=value;
     else if(!strcmp(name,"Animations") && value<2) slot_animations=value;
     else if(!strcmp(name,"Wrap") && value<2) slot_wrap=value;
     else if(!strcmp(name,"Sounds") && value<2) launcher_sounds_enabled=value;
@@ -333,7 +335,8 @@ static unsigned Slot_ReadConfigFile(const char *path)
         *equals++=0; k=Slot_ConfigKey(slot_line);
         if(k>=0) {
             unsigned limit=2;
-            if(k==0 || k==9)limit=3;
+            if(k==0)limit=4;
+            if(k==9)limit=3;
             if(k>=10 && k<=12)limit=MAX_files;
             if(k==SLOT_CONFIG_FAVOURITE)limit=SLOT_FAVOURITE_CAPACITY;
             if(k==SLOT_CONFIG_SHELF)limit=SLOT_SHELF_COUNT;
@@ -618,7 +621,7 @@ static void Slot_Run(void)
     unsigned redraw=1,nav_index,steps,ejected=0;int pose=0,last_pose=0,last_base=0;
     slot_frame=(uint16_t*)pReadCache;slot_platform=0;slot_toast=0;slot_favourite_list_valid=0;
     gl_show_Thumbnail=LAUNCHER_VIEW_LIST;launcher_sounds_enabled=1;gl_reset_on=1;
-    Slot_ReadUsername();Slot_ReadConfig();Slot_RefreshClock();
+    Slot_ReadUsername();Slot_ReadConfig();Slot_ReadCustomTheme();Slot_RefreshClock();
     if(slot_return_pending)
         slot_platform=slot_last_shelf==SLOT_FAVOURITES?SLOT_FAVOURITES:slot_return_platform;
 #ifdef __arm__

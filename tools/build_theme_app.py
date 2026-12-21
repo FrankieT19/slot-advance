@@ -1,0 +1,42 @@
+"""Bundle Theme Studio, native renderer and all three firmware updates in one EXE."""
+from pathlib import Path
+import argparse,hashlib,json,os,shutil,subprocess,sys
+ROOT=Path(__file__).resolve().parents[1]
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--bundler-path',type=Path,default=ROOT/'work/theme-tool/bundler')
+    p.add_argument('--tcl-library',type=Path,default=ROOT/'../tcl-runtime/tcl8.6')
+    p.add_argument('--pro-package',type=Path,default=ROOT/'../../outputs/slot-advance-v1.4-everdrive-pro-local')
+    a=p.parse_args();work=ROOT/'work/theme-tool';resources=work/'resources';hashes={}
+    families={'omega':[(ROOT/'release/omega/ezkernel.bin','ezkernel.bin')],
+              'omega-de':[(ROOT/'release/omega-de/ezkernelnew.bin','ezkernelnew.bin')],
+              'pro':[(a.pro_package/'SD_CARD/slot-advance-pro.efu','slot-advance-pro.efu'),(a.pro_package/'SD_CARD/SLOTADV/FRONTEND.BIN','SLOTADV/FRONTEND.BIN')]}
+    for family,files in families.items():
+        hashes[family]={}
+        for source,name in files:
+            target=resources/'firmware'/family/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
+            hashes[family][name]=hashlib.sha256(target.read_bytes()).hexdigest()
+    (resources/'firmware.json').write_text(json.dumps(hashes,indent=2)+'\n',encoding='utf-8')
+    shutil.copy2(work/'label-sources.json',resources/'label-sources.json')
+    licenses=work/'licenses';licenses.mkdir(exist_ok=True)
+    shutil.copy2(Path(sys.base_prefix)/'LICENSE.txt',licenses/'Python.txt')
+    shutil.copy2(a.tcl_library.resolve().parent/'tk8.6/license.terms',licenses/'Tcl-Tk.txt')
+    import importlib.metadata
+    pillow=importlib.metadata.distribution('pillow')
+    for file in pillow.files:
+        if 'licenses' in file.parts:
+            target=licenses/'Pillow'/Path(*file.parts[file.parts.index('licenses')+1:]);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(pillow.locate_file(file),target)
+    bootloader_license=next(a.bundler_path.glob('pyinstaller-*.dist-info/licenses/COPYING.txt'));shutil.copy2(bootloader_license,licenses/'PyInstaller.txt')
+    env=os.environ.copy();env['PYTHONPATH']=str(a.bundler_path.resolve())+os.pathsep+env.get('PYTHONPATH','')
+    env['TCL_LIBRARY']=os.path.relpath(a.tcl_library.resolve());env['TK_LIBRARY']=os.path.relpath(a.tcl_library.resolve().parent/'tk8.6')
+    args=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile','--windowed','--name','slot-advance-theme-studio','--distpath',str(work/'dist'),'--workpath',str(work/'build'),'--specpath',str(work/'spec'),'--paths',str(ROOT/'tools')]
+    for name in ['numpy','scipy','matplotlib','pandas','cv2','pytest','IPython']:args+=['--exclude-module',name]
+    for source,target in [(resources,'theme-resources'),(licenses,'licenses'),(ROOT/'LICENSE','.'),(ROOT/'NOTICE.md','.')]:args+=['--add-data',str(source)+os.pathsep+target]
+    args+=[str(ROOT/'tools/theme_app.py')]
+    with (work/'app-build.log').open('w',encoding='utf-8') as log:result=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT)
+    if result.returncode:raise SystemExit('Application build failed; see '+str(work/'app-build.log'))
+    output=ROOT/'../../outputs/slot-advance-theme-studio-local.exe';shutil.copy2(work/'dist/slot-advance-theme-studio.exe',output)
+    report={'file':str(output.resolve()),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest(),'firmware':hashes,'one_file':True,'network_required':False,'compiler_required':False}
+    (work/'app-build.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8');print(json.dumps(report,indent=2))
+if __name__=='__main__':main()

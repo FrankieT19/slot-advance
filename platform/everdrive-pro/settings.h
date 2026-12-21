@@ -59,7 +59,7 @@ static void SlotEd_SettingsMenu(void)
     while(1){
         unsigned down,repeat;
         if(dirty){
-            const char *values[]={slot_theme==0?"Wood":slot_theme==1?"Dark":"Light",
+            const char *values[]={Slot_ThemeName(),
                 slot_skeuo?"On":"Off",slot_animations?"On":"Off",slot_wrap?"On":"Off",
                 launcher_sounds_enabled?"On":"Off",slot_remember?"On":"Off",
                 slot_clock_visible?"On":"Off",slot_chunky_font?"Chunky":"Thin",slot_show_titles?"On":"Off",">",">","",""};
@@ -77,7 +77,7 @@ static void SlotEd_SettingsMenu(void)
         if(repeat&KEY_DOWN){selected=(selected+1)%total;dirty=1;}
         if(down&(KEY_A|KEY_LEFT|KEY_RIGHT)){
             switch(selected){
-                case 0:slot_theme=(slot_theme+(down&KEY_LEFT?2:1))%3;break;
+                case 0:Slot_CycleTheme(down&KEY_LEFT?-1:1);break;
                 case 1:slot_skeuo^=1;break;
                 case 2:slot_animations^=1;break;
                 case 3:slot_wrap^=1;break;
