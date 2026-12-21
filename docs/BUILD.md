@@ -45,6 +45,7 @@ python tools/test_motion.py --core path/to/mgba_libretro.dll
 python tests/test_boot_entry.py
 python tests/test_converter.py
 python tools/test_frontend_host.py --tcc path/to/tcc
+python tools/test_text_alignment.py --tcc path/to/tcc
 python tools/test_navigation.py --tcc path/to/tcc
 python tools/test_startup_save.py --tcc path/to/tcc
 python tools/test_return_io.py --tcc path/to/tcc
@@ -59,7 +60,7 @@ The Windows host harness uses TinyCC and a disposable mock SD card. The preview 
 
 `tools/generate_assets.py` regenerates reduced built-in artwork. `tools/make_examples.py` regenerates fictional examples and preview labels. These use Pillow. Regenerating the original simple mould masks also requires the build-only `resvg-py` dependency and `tools/generate_simple_moulds.py`; the resulting masks are already supplied.
 
-`tools/package.py` verifies the built kernel and converter hashes, then writes the two minimal installation ZIPs under `dist/`. Each contains `SD_CARD`, `Label Converter.exe` and `README.txt`. Generated demo artwork and emulator captures are local test output and are not committed or packaged.
+`tools/package.py` verifies the kernel, converter and Theme Studio hashes before writing the installation ZIPs under `dist/`. Each contains `SD_CARD`, `Label Converter.exe`, `THEME_STUDIO/Theme Studio.exe` and `README.txt`. The Pro ZIP also includes its `RESTORE` folder. Generated demo artwork and emulator captures are local test output and are not committed or packaged.
 
 The displayed version is defined in [common/slot_version.h](../common/slot_version.h). Upstream sources are pinned in [UPSTREAM.json](../UPSTREAM.json); backend deltas are in `patches/`.
 
@@ -100,8 +101,14 @@ source build for that emulator and the native firmware bridge.
 python tools/build.py --target all
 python tools/build_everdrive.py --firmware path/to/edgba-pro-fw-v26.1026.efu --converter path/to/Label-Converter.exe --output-dir work/pro-release
 python tools/test_everdrive_firmware.py --original path/to/edgba-pro-fw-v26.1026.efu --package work/pro-release
+python tools/build_theme_resources.py --tcc ../tcc/tcc
+python tools/build_theme_app.py --bundler-path path/to/PyInstaller --tcl-library path/to/tcl8.6
 python tools/package.py --output-dir dist --everdrive-dir work/pro-release
 ```
+
+The Theme Studio build writes its standalone EXE and checked build manifest to
+`app/`. Build it before packaging; it embeds no firmware. Use `--theme-studio`
+on the packager if that verified EXE is stored elsewhere.
 
 All three ZIPs use the same version and `tools/release_guides.py` for their
 installation text. Publish them as separate assets on one release. The local

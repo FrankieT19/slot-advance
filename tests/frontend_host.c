@@ -215,6 +215,9 @@ static void rtc_set(unsigned char *datetime)
     rtc_writes++;
 }
 static void delay(unsigned ticks){(void)ticks;}
+static unsigned check_text_bounds;
+static void check_text(const char *text,int x,int y,unsigned advance);
+#define SLOT_CHECK_TEXT check_text
 #include "slot_frontend.h"
 static void mock_carousel_key(void)
 {
@@ -224,6 +227,21 @@ static void mock_carousel_key(void)
 }
 static unsigned checks,failed;
 #define CHECK(x) do {checks++;if(!(x)){failed++;printf("FAIL line %d: %s\n",__LINE__,#x);}} while(0)
+static void check_text(const char *text,int x,int y,unsigned advance)
+{
+    static int last_x,last_y,last_right;
+    if(check_text_bounds){
+        int right=x+(int)strlen(text)*advance;
+        if(y==last_y && x!=last_x){
+            if(x<last_right && right>last_x)printf("Text overlap: %s at %d,%d\n",text,x,y);
+            CHECK(x>=last_right || right<=last_x);
+        }
+        last_x=x;last_y=y;last_right=right;
+        if(x<0 || x+(int)strlen(text)*advance>240)printf("Text overflow: %s at %d,%d advance %u\n",text,x,y,advance);
+        CHECK(x>=0 && x+(int)strlen(text)*advance<=240);
+        CHECK(y>=0 && y+12<=160);
+    }
+}
 static void put_file(const char *name,const void *data,unsigned bytes)
 {
     FIL f;UINT wrote;if(f_open(&f,name,FA_WRITE)!=FR_OK)abort();f_write(&f,data,bytes,&wrote);f_close(&f);

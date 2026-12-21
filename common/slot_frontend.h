@@ -427,7 +427,7 @@ static void Slot_Play(void)
         }while(frame<256);
         slot_partial_motion=0;
     } else {UIAudio_PlaySfx(UI_SFX_LAUNCH);Slot_DrawShelf(slot_index[slot_platform],0,256,0);Slot_Present();}
-    slot_loading_dark=slot_theme!=2;
+    slot_loading_dark=Slot_LoadingDark();
     Launcher_BeginLaunchScreen();
     Slot_CancelArt();
     slot_config_dirty=1;
@@ -506,7 +506,7 @@ static void Slot_HotkeysMenu(void)
         if(dirty) {
             const char *values[]={Slot_KeyName(keys[0]),Slot_KeyName(keys[1]),Slot_KeyName(keys[2])};
             Slot_SettingsPage("In-game hotkeys",labels,values,3,selected);
-            Slot_Text("Left/Right: change   B: back",31,117,Slot_PanelInk());
+            Slot_Centred("Left/Right: edit B: back",117,Slot_PanelInk());
             Slot_Present();dirty=0;
         }
         VBlankIntrWait();UIAudio_Update();scanKeys();

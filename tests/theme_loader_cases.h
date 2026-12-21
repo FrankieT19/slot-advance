@@ -18,6 +18,12 @@ static void custom_theme_tests(void)
     CHECK(slot_custom_ready && Slot_CustomActive() && Slot_ThemeCount()==4);
     CHECK(io_max_read==4096);
     CHECK(!memcmp((void*)SLOT_CUSTOM_BASE,file+40,SLOT_CUSTOM_BYTES));
+    /* Custom body ink supplies the same contrast decision to the spinner. */
+    slot_custom_colours[SLOT_CT_INK]=0x7fff;CHECK(Slot_LoadingDark());
+    slot_custom_colours[SLOT_CT_INK]=0;CHECK(!Slot_LoadingDark());
+    slot_theme=0;CHECK(Slot_LoadingDark());slot_theme=1;CHECK(Slot_LoadingDark());
+    slot_theme=2;CHECK(!Slot_LoadingDark());slot_theme=3;
+    slot_custom_colours[SLOT_CT_INK]=0x2142;
     Slot_CycleTheme(1);CHECK(slot_theme==0);Slot_CycleTheme(-1);CHECK(slot_theme==3);
     slot_chunky_font=1;slot_show_titles=1;slot_config_dirty=1;CHECK(Slot_SaveConfig());
     slot_chunky_font=slot_show_titles=0;slot_theme=0;Slot_ReadConfig();

@@ -15,6 +15,7 @@ typedef unsigned char u8;
 #define FA_CREATE_ALWAYS 8
 static char root[1024];static FILE *file;
 static unsigned checks,failed,prepare_error,save_error,write_error,auto_hw=0xb2,starts,mode,hotkeys;
+static unsigned partial_copy;static char blocked_delete[100];
 #define CHECK(x) do{checks++;if(!(x)){failed++;printf("FAIL %d: %s\n",__LINE__,#x);}}while(0)
 static void local(const char *path,char out[1400])
 {snprintf(out,1400,"%s/%s",root,path[0]=='/'?path+1:path);}
@@ -28,9 +29,17 @@ static unsigned ed_fs_file_available(void){long n,at=ftell(file);fseek(file,0,SE
 static unsigned ed_fs_file_read(void *data,unsigned n){return fread(data,1,n,file)==n?0:1;}
 static unsigned ed_fs_file_write(void *data,unsigned n){if(write_error)return 1;return fwrite(data,1,n,file)==n?0:1;}
 static unsigned ed_fs_file_test(u8 *path){char name[1400];local((char*)path,name);return GetFileAttributesA(name)==INVALID_FILE_ATTRIBUTES?4:0;}
-static unsigned ed_fs_file_del(u8 *path){char name[1400];local((char*)path,name);return remove(name)?4:0;}
+static unsigned ed_fs_file_del(u8 *path){char name[1400];if(blocked_delete[0] && !strcmp((char*)path,blocked_delete))return 1;
+ local((char*)path,name);return remove(name)?4:0;}
 static unsigned ed_fs_file_copy(u8 *from,u8 *to,unsigned flags)
-{char a[1400],b[1400];local((char*)from,a);local((char*)to,b);return CopyFileA(a,b,(flags&FA_CREATE_NEW)!=0)?0:1;}
+{
+    char a[1400],b[1400];unsigned stage=strstr((char*)from,".CFG.tmp")?2:strstr((char*)from,".CFG.bak")?4:1;
+    local((char*)from,a);local((char*)to,b);
+    if((partial_copy&stage) && GetFileAttributesA(a)!=INVALID_FILE_ATTRIBUTES && GetFileAttributesA(b)==INVALID_FILE_ATTRIBUTES){
+        FILE *broken=fopen(b,"wb");CHECK(broken!=0);if(broken){fwrite("BAD",1,3,broken);fclose(broken);}return 1;
+    }
+    return CopyFileA(a,b,(flags&FA_CREATE_NEW)!=0)?0:1;
+}
 static void ed_fci_wr(unsigned address,void *data,unsigned length)
 {memcpy((void*)(uintptr_t)(address+0x04000000u),data,length);}
 static void native_hotkeys(unsigned resume){CHECK(!resume);hotkeys++;}
@@ -118,6 +127,44 @@ __declspec(dllexport) int main(int argc,char **argv)
     /* A failed profile commit leaves a retryable pending choice. */
     request(&game,0,4);write_error=1;starts=0;CHECK(launch()==1 && !starts);write_error=0;
     Slot_GameFile(&game,path,sizeof(path));CHECK(native_game_read(path,&saved,sizeof(saved)) && saved.save_stamp==SLOT_GAME_PENDING);
+    /* Copy failures can leave a partial destination at each transaction stage. */
+    {
+        char backup[100],temp[100];unsigned attempt;
+        request(&game,0,4);Slot_GameFile(&game,path,sizeof(path));
+        snprintf(backup,sizeof(backup),"%s.bak",path);snprintf(temp,sizeof(temp),"%s.tmp",path);
+        game.save_stamp=123;
+        for(attempt=0;attempt<3;attempt++){
+            partial_copy=2;CHECK(native_game_commit(&game)==1);partial_copy=0;
+            CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==SLOT_GAME_PENDING);
+        }
+        partial_copy=1;CHECK(native_game_commit(&game)==1);partial_copy=0;
+        CHECK(!native_game_exists(backup));
+        CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==SLOT_GAME_PENDING);
+        /* If rollback also fails, the good backup remains across retries. */
+        partial_copy=2|4;CHECK(native_game_commit(&game)==1);
+        CHECK(!native_game_exists(path));
+        CHECK(native_game_read(backup,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==SLOT_GAME_PENDING);
+        CHECK(native_game_commit(&game)==1);
+        CHECK(native_game_read(backup,&saved,sizeof(saved)) && Slot_GameValid(&saved));
+        partial_copy=0;CHECK(!native_game_commit(&game));
+        CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==123);
+        /* Even failed cleanup cannot let a later retry overwrite a good backup. */
+        request(&game,0,4);game.save_stamp=456;strcpy(blocked_delete,(char*)native_game_path(path));partial_copy=2;
+        CHECK(native_game_commit(&game)==1);
+        CHECK(native_game_commit(&game)==1);
+        CHECK(native_game_read(backup,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==SLOT_GAME_PENDING);
+        blocked_delete[0]=0;partial_copy=0;CHECK(!native_game_commit(&game));
+        CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==456);
+        /* A completed copy with a failed source removal is also retryable. */
+        request(&game,0,4);game.save_stamp=789;strcpy(blocked_delete,(char*)native_game_path(temp));
+        CHECK(native_game_commit(&game)==1);blocked_delete[0]=0;
+        CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==789);
+        CHECK(!native_game_commit(&game));
+        /* CREATE_NEW must leave an existing destination intact. */
+        put(temp,"SOURCE",6);CHECK(native_game_move(temp,path)!=0);
+        CHECK(native_game_read(path,&saved,sizeof(saved)) && Slot_GameValid(&saved) && saved.save_stamp==789);
+        CHECK(native_game_exists(temp));ed_fs_file_del(native_game_path(temp));
+    }
     {char save[9];CHECK(native_game_read("/edgba/gamedata/Probe.gba/save.sav",save,9) && !memcmp(save,"SAVE DATA",9));}
     ed_fs_file_close();VirtualFree(iwram,0,MEM_RELEASE);VirtualFree(ram,0,MEM_RELEASE);
     printf("EverDrive game-option bridge: %u checks, %u failed\n",checks,failed);return failed?1:0;

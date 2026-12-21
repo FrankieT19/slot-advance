@@ -88,7 +88,7 @@ static unsigned Slot_LedColours(u16 red,u16 green,u16 blue)
 
 static void Slot_EditLedSettings(void)
 {
-    static const char *const labels[]={"LED","Breathing colour","SD activity colour"};
+    static const char *const labels[]={"LED","Breathing","SD activity"};
     static const SlotCartridgeSetting channels[]={
         {NULL,&gl_led_open_sel,assress_led_open_sel,0xffff,0,NULL},
         {NULL,&gl_Breathing_R,assress_Breathing_R,0xffff,0,NULL},

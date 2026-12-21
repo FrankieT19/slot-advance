@@ -5,6 +5,7 @@
 #define SLOT_ED_START ((StartRom)0x02003275)
 #define SLOT_ED_SAVE_CONFIG ((unsigned(*)(const void*,const char*))0x02009f1d)
 #endif
+#include "file_move.h"
 static u8 *native_game_path(const char *path)
 {return (u8*)(path+(*path=='/'));}
 static unsigned native_game_read(const char *path,void *data,unsigned size)
@@ -19,22 +20,33 @@ static unsigned native_game_exists(const char *path)
 {return !ed_fs_file_test(native_game_path(path));}
 static unsigned native_game_move(const char *from,const char *to)
 {
-    unsigned result=ed_fs_file_copy(native_game_path(from),native_game_path(to),FA_WRITE|FA_CREATE_NEW);
-    if(!result)result=ed_fs_file_del(native_game_path(from));
-    return result;
+    return SlotEd_MoveFile(native_game_path(from),native_game_path(to));
 }
 static unsigned native_game_commit(SlotGameOptions *game)
 {
     char path[96],temp[100],backup[100];unsigned result,exists;
-    Slot_GameSeal(game);Slot_GameFile(game,path,sizeof(path));
+    SlotGameOptions previous;
+    Slot_GameSeal(game);if(!Slot_GameValid(game))return 1;
+    Slot_GameFile(game,path,sizeof(path));
     strcpy(temp,path);strcat(temp,".tmp");strcpy(backup,path);strcat(backup,".bak");
+    exists=native_game_exists(path);
+    if(exists && native_game_read(path,&previous,sizeof(previous)) && Slot_GameValid(&previous)){
+        if(strcmp(previous.path,game->path))return 1;
+    }else if(exists || native_game_exists(backup)){
+        /* Recover before replacing any backup. In particular, a partial
+           primary must never be promoted over the last complete record. */
+        if(!native_game_read(backup,&previous,sizeof(previous)) || !Slot_GameValid(&previous) ||
+           strcmp(previous.path,game->path))return 1;
+        if(exists && ed_fs_file_del(native_game_path(path)))return 1;
+        if(native_game_move(backup,path))return 1;
+        exists=1;
+    }
     /* A pending choice was already saved by the frontend; leave it pending
        if a card write fails, so the next launch retries safely. */
     result=ed_fs_file_open(native_game_path(temp),FA_WRITE|FA_CREATE_ALWAYS);
     if(result)return result;
     result=ed_fs_file_write(game,sizeof(*game));if(ed_fs_file_close())result=1;
     if(result){ed_fs_file_del(native_game_path(temp));return result;}
-    exists=native_game_exists(path);
     if(exists){
         if(native_game_exists(backup) && ed_fs_file_del(native_game_path(backup)))return 1;
         if(native_game_move(path,backup))return 1;

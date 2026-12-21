@@ -12,7 +12,9 @@ static void SlotEd_Help(void)
     snprintf(menu,sizeof(menu),"Menu: %s+%s",Slot_KeyName(first),Slot_KeyName(slot_menu_keys^first));
     unsigned i,armed=0;
     Slot_Background();Slot_Centred("Help",15,Slot_Ink());
-    for(i=0;i<sizeof(lines)/sizeof(*lines);i++)Slot_Text(i==5?hold:i==6?menu:lines[i],15,34+i*13,Slot_Ink());
+    {const char *text[7];
+     for(i=0;i<7;i++)text[i]=i==5?hold:i==6?menu:lines[i];
+     Slot_TextColumn(text,7,34,13,Slot_Ink());}
     Slot_Present();
     while(1){
         VBlankIntrWait();UIAudio_Update();scanKeys();

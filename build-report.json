@@ -2,15 +2,15 @@
   {
     "target": "omega",
     "file": "ezkernel.bin",
-    "bytes": 1743268,
+    "bytes": 1743612,
     "budget_bytes": 2097152,
-    "headroom_bytes": 353884,
-    "sha256": "673b86bfec3db58be5c4b81e128767d5a2a4482c38d5549b4e5b37f62f1ea2dc",
+    "headroom_bytes": 353540,
+    "sha256": "12bc2ce7f9839680c99bdd9b67a892182f97af1330e99b6f92d0b75159525395",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,
-      "iwram_static_bytes": 22176,
-      "iwram_headroom_to_user_stack_bytes": 10336
+      "iwram_static_bytes": 22216,
+      "iwram_headroom_to_user_stack_bytes": 10296
     },
     "addon_patch_bytes": 6476,
     "compiler": "arm-none-eabi-gcc.exe (devkitARM) 16.1.0"
@@ -18,15 +18,15 @@
   {
     "target": "omega-de",
     "file": "ezkernelnew.bin",
-    "bytes": 1744244,
+    "bytes": 1744564,
     "budget_bytes": 2097152,
-    "headroom_bytes": 352908,
-    "sha256": "9898cb9ef8f73cde14391a1b31028850c11cededcb7c40cfc7ff24f17acdf207",
+    "headroom_bytes": 352588,
+    "sha256": "cf63f6d89c4c95ce1e32b9a011ea70657e0e72df701842a09d162abd898e1ad9",
     "ram": {
       "ewram_static_bytes": 249912,
       "ewram_free_bytes": 12232,
-      "iwram_static_bytes": 22592,
-      "iwram_headroom_to_user_stack_bytes": 9920
+      "iwram_static_bytes": 22624,
+      "iwram_headroom_to_user_stack_bytes": 9888
     },
     "addon_patch_bytes": 6476,
     "compiler": "arm-none-eabi-gcc.exe (devkitARM) 16.1.0"

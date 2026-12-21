@@ -2,12 +2,14 @@
 from pathlib import Path
 import argparse,hashlib,json,os,shutil,subprocess,sys
 ROOT=Path(__file__).resolve().parents[1]
+from re import search
+VERSION=search(r'SLOT_DISPLAY_VERSION "([^"]+)"',(ROOT/'common/slot_version.h').read_text()).group(1)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--bundler-path',type=Path,default=ROOT/'work/theme-tool/bundler')
     p.add_argument('--tcl-library',type=Path,default=ROOT/'../tcl-runtime/tcl8.6')
-    p.add_argument('--output',type=Path,default=ROOT/'../../outputs/slot-advance-theme-studio-local.exe')
+    p.add_argument('--output',type=Path,default=ROOT/'app'/f'slot-advance-theme-studio-{VERSION}.exe')
     a=p.parse_args();work=ROOT/'work/theme-tool';resources=work/'resources'
     shutil.copy2(work/'label-sources.json',resources/'label-sources.json')
     # Explicit allowlist: old resource caches may still contain firmware.
@@ -33,6 +35,7 @@ def main():
     with (work/'app-build.log').open('w',encoding='utf-8') as log:result=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT)
     if result.returncode:raise SystemExit('Application build failed; see '+str(work/'app-build.log'))
     output=a.output.resolve();output.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(work/'dist/slot-advance-theme-studio.exe',output)
-    report={'file':str(output.resolve()),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest(),'firmware_bundled':False,'writes_only':'SYSTEM/SLOT/THEME.BIN','one_file':True,'network_required':False,'compiler_required':False}
+    report={'file':output.name,'version':VERSION,'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest(),'firmware_bundled':False,'writes_only':'SYSTEM/SLOT/THEME.BIN','one_file':True,'network_required':False,'compiler_required':False}
+    (ROOT/'app/theme-build.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     (work/'app-build.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

@@ -23,5 +23,26 @@ static void omega_font_title_tests(void)
         strcpy(slot_title,"Changed title");slot_partial_motion=1;Slot_DrawShelf(0,0,0,0);memcpy(before,slot_frame,240*160*2);
         slot_partial_motion=0;Slot_DrawShelf(0,0,0,0);CHECK(!memcmp(before,slot_frame,240*160*2));
     }
+    /* Exercise the actual Help renderer with every rebindable key pair.
+       Observe untruncated text bounds rather than merely nonzero pixels. */
+    check_text_bounds=1;
+    for(i=0;i<2;i++){
+        slot_chunky_font=i;Slot_Help(0,KEY_SELECT,KEY_START|KEY_SELECT);
+        for(x=0;x<10;x++)for(y=0;y<10;y++)if(x!=y)
+            Slot_Help(1,1u<<x,(1u<<x)|(1u<<y));
+    }
+    for(i=0;i<2;i++){
+        unsigned colour;slot_chunky_font=i;
+        events(0,0,0,0,0);for(x=0;x<18;x++)mock_keys[x]=KEY_DOWN;mock_keys[18]=KEY_B;
+        Slot_SettingsMenu();
+        events(0,KEY_B,0,0,0);Slot_HotkeysMenu();
+        events(0,KEY_DOWN,KEY_DOWN,KEY_DOWN,KEY_DOWN);mock_keys[5]=KEY_DOWN;mock_keys[6]=KEY_B;Slot_ClockMenu();
+        events(0,KEY_DOWN,KEY_DOWN,KEY_DOWN,KEY_DOWN);mock_keys[5]=KEY_DOWN;mock_keys[6]=KEY_B;Slot_CartridgeSettings();
+        for(colour=0;colour<8;colour++){
+            gl_Breathing_R=gl_SD_R=colour>>2;gl_Breathing_G=gl_SD_G=(colour>>1)&1;gl_Breathing_B=gl_SD_B=colour&1;
+            events(0,KEY_DOWN,KEY_DOWN,KEY_B,0);Slot_EditLedSettings();
+        }
+    }
+    check_text_bounds=0;
     slot_chunky_font=slot_show_titles=0;slot_count=0;Slot_ResetCache();free(before);
 }

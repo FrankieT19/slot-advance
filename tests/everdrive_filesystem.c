@@ -6,7 +6,7 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32
 #include "../platform/everdrive-pro/filesystem.h"
 #include "../common/slot_format.h"
 typedef struct {char name[300],data[32768];unsigned size,exists;} MockFile;
-static MockFile files[8];static int active=-1;static unsigned cursor,copy_fault,close_fault;
+static MockFile files[8];static int active=-1;static unsigned cursor,copy_fault,copy_partial,close_fault;
 static int find(const char *name){int i;for(i=0;i<8;i++)if(files[i].exists&&!strcmp(files[i].name,name))return i;return -1;}
 u8 ed_fs_file_open(u8 *name,u8 mode){
     int i=find((char*)name);assert(active==-1);
@@ -23,8 +23,9 @@ u8 ed_fs_file_set_ptr(u32 position){assert(active>=0);cursor=position;return 0;}
 u8 ed_fs_file_read(void *data,u32 length){assert(active>=0 && cursor+length<=files[active].size);memcpy(data,files[active].data+cursor,length);cursor+=length;return 0;}
 u8 ed_fs_file_write(void *data,u32 length){assert(active>=0 && cursor+length<sizeof(files[active].data));memcpy(files[active].data+cursor,data,length);cursor+=length;if(cursor>files[active].size)files[active].size=cursor;return 0;}
 u8 ed_fs_file_info(u8 *name,FileInfo *info){int i=find((char*)name);if(i<0 && strcmp((char*)name,"Games"))return FR_NO_FILE;info->size=i<0?0:files[i].size;info->is_dir=i<0?AT_DIR:0;strcpy((char*)info->file_name,(char*)name);return 0;}
+u8 ed_fs_file_test(u8 *name){return find((char*)name)<0?FR_NO_FILE:FR_OK;}
 u8 ed_fs_file_del(u8 *name){int i=find((char*)name);if(i<0)return FR_NO_FILE;files[i].exists=0;return 0;}
-u8 ed_fs_file_copy(u8 *from,u8 *to,u8 mode){int src=find((char*)from),i;assert(active==-1);if(!(mode&FA_WRITE))return 7;if(copy_fault)return FR_DISK_ERR;if(src<0)return FR_NO_FILE;if(find((char*)to)>=0)return FR_EXIST;for(i=0;i<8&&files[i].exists;i++);assert(i<8);files[i]=files[src];strcpy(files[i].name,(char*)to);return 0;}
+u8 ed_fs_file_copy(u8 *from,u8 *to,u8 mode){int src=find((char*)from),i;assert(active==-1);if(!(mode&FA_WRITE))return 7;if(copy_fault)return FR_DISK_ERR;if(src<0)return FR_NO_FILE;if(find((char*)to)>=0)return FR_EXIST;for(i=0;i<8&&files[i].exists;i++);assert(i<8);files[i]=files[src];strcpy(files[i].name,(char*)to);if(copy_partial){files[i].size=1;return FR_DISK_ERR;}return 0;}
 u8 ed_fs_dir_make(u8 *path){(void)path;return 0;}
 u8 ed_fs_dir_load(u8 *path,u8 options){(void)path;(void)options;return 0;}
 void ed_fs_dir_get_size(u16 *size){*size=0;}
@@ -46,6 +47,9 @@ __declspec(dllexport) int run_tests(void){
     assert(f_stat("/B",&info)==0 && info.fattrib==0 && info.fsize==11);
     assert(f_rename("/B","/BAK")==0 && find("B")==-1 && find("BAK")>=0);
     copy_fault=1;assert(f_rename("/BAK","/B")==FR_DISK_ERR && find("BAK")>=0);copy_fault=0;
+    copy_partial=1;assert(f_rename("/BAK","/B")==FR_DISK_ERR && find("BAK")>=0 && find("B")==-1);
+    assert(f_rename("/BAK","/B")==FR_DISK_ERR && find("BAK")>=0 && find("B")==-1);copy_partial=0;
+    assert(f_rename("/BAK","/A")==FR_EXIST && files[find("A")].size==14);
     assert(f_open(&a,"/A",FA_READ)==0);close_fault=1;
     assert(f_open(&c,"/BAK",FA_READ)==FR_DISK_ERR && !slot_ed_open_file);close_fault=0;
     assert(f_chdir("/Games")==0);assert(f_open(&c,"Test",FA_CREATE_NEW|FA_WRITE)==0&&!strcmp(c.path,"Games/Test"));assert(f_close(&c)==0);

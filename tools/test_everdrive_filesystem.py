@@ -30,7 +30,7 @@ def main():
                 artwork_cases+=1
         handle=library._handle;del library
         C.windll.kernel32.FreeLibrary.argtypes=[C.c_void_p];C.windll.kernel32.FreeLibrary(handle)
-    report={'status':'pass','artwork_cases':artwork_cases,'scope':'Real EZ-Flash converter BMPs through the Pro facade, both styles/all shelves; settings replacement/backup/copy failure with required write flag; interleaved streams, EOF, paths and closed handles. MCU mocked.'}
+    report={'status':'pass','artwork_cases':artwork_cases,'scope':'Real EZ-Flash converter BMPs through the Pro facade, both styles/all shelves; settings replacement/backup, repeated partial-copy cleanup and existing-destination preservation with required write flag; interleaved streams, EOF, paths and closed handles. MCU mocked.'}
     (ROOT/'work/everdrive-pro/filesystem-validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 

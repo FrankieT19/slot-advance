@@ -81,6 +81,13 @@ static const uint16_t *Slot_Fallback(unsigned platform) {return slot_skeuo?slot_
 static const unsigned slot_widths[3] = {120,104,104};
 static const unsigned slot_heights[3] = {71,112,112};
 static uint16_t Slot_Ink(void) { return Slot_CustomActive()?slot_custom_colours[SLOT_CT_INK]:slot_theme == 2 ? SLOT_RGB(40,40,48) : SLOT_RGB(244,239,226); }
+/* Theme Studio chooses body ink against the background. Reuse that
+   contrast choice for the loading ring, including Custom appearances. */
+static unsigned Slot_LoadingDark(void)
+{
+    uint16_t ink=Slot_Ink();
+    return (ink&31)*299+((ink>>5)&31)*587+((ink>>10)&31)*114>=16000;
+}
 static uint16_t Slot_FooterInk(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_FOOTER]:Slot_Ink();}
 static uint16_t Slot_PanelGround(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_PANEL]:slot_theme==1?SLOT_RGB(54,54,59):SLOT_RGB(245,245,241);}
 static uint16_t Slot_PanelInk(void){return Slot_CustomActive()?slot_custom_colours[SLOT_CT_PANEL_INK]:slot_theme==1?0x7fff:SLOT_RGB(43,41,39);}
@@ -101,6 +108,9 @@ static void SLOT_FAST Slot_Text(const char *text,int x,int y,uint16_t colour)
 {
     int row,col;
     unsigned char c;
+#ifdef SLOT_CHECK_TEXT
+    SLOT_CHECK_TEXT(text,x,y,slot_chunky_font?8:6);
+#endif
     while((c=(unsigned char)*text++)) {
         if(c<32 || c>126) c='?';
         for(row=0;row<12;row++) for(col=0;col<8;col++){
@@ -115,9 +125,41 @@ static unsigned Slot_TextWidth(const char *text)
 {
     return strlen(text)*(slot_chunky_font?8:6);
 }
+/* Unscii cells include blank edge columns. Align visible ink rather than
+   those columns when centring headings or placing a value at the right. */
+static void Slot_TextEdges(const char *text,int *left,int *right)
+{
+    unsigned length=strlen(text),i,row,col,mask,c;
+    *left=0;*right=length*(slot_chunky_font?8:6);
+    if(!slot_chunky_font || !length)return;
+    for(i=0;i<length;i++){
+        c=(unsigned char)text[i];if(c<32 || c>126)c='?';mask=0;
+        for(row=0;row<8;row++)mask|=slot_unscii[c-32][row];
+        if(mask){for(col=0;!(mask&(128>>col));col++);*left=i*8+col;break;}
+    }
+    if(i==length){*right=0;return;}
+    for(i=length;i;i--){
+        c=(unsigned char)text[i-1];if(c<32 || c>126)c='?';mask=0;
+        for(row=0;row<8;row++)mask|=slot_unscii[c-32][row];
+        if(mask){for(col=7;!(mask&(128>>col));col--);*right=(i-1)*8+col+1;break;}
+    }
+}
 static void Slot_Centred(const char *text,int y,uint16_t colour)
 {
-    Slot_Text(text,(240-(int)Slot_TextWidth(text))/2,y,colour);
+    int left,right;Slot_TextEdges(text,&left,&right);
+    Slot_Text(text,(240-(right-left))/2-left,y,colour);
+}
+static void Slot_TextRight(const char *text,int right,int y,uint16_t colour)
+{
+    int first,last;Slot_TextEdges(text,&first,&last);
+    Slot_Text(text,right-last,y,colour);
+}
+/* Keep a left-aligned list together, centred as one block on the screen. */
+static void Slot_TextColumn(const char *const *lines,unsigned count,int y,int step,uint16_t colour)
+{
+    unsigned i,width=0;
+    for(i=0;i<count;i++){unsigned w=Slot_TextWidth(lines[i]);if(w>width)width=w;}
+    for(i=0;i<count;i++)Slot_Text(lines[i],(240-(int)width)/2,y+i*step,colour);
 }
 static inline void Slot_MapScaledEdges(unsigned char *inverse,unsigned sw,unsigned w,unsigned step)
 {
@@ -313,14 +355,15 @@ static void Slot_SettingsPage(const char *title,const char *const *labels,const 
     unsigned top=selected>4?selected-4:0,i; char row[48];
     Slot_Background();
     Slot_Rect(18,17,204,124,Slot_PanelGround());
-    Slot_Text(title,30,24,Slot_PanelInk());
+    Slot_Centred(title,24,Slot_PanelInk());
     for(i=0;i<6 && top+i<total;i++) {
         unsigned n=top+i; int y=47+i*14;
         uint16_t ink=Slot_PanelInk();
         if(n==selected) { Slot_Rect(25,y-2,190,12,Slot_SelectionGround()); ink=Slot_SelectionInk(); }
-        Slot_Text(labels[n],31,y-1,ink);
+        int text_y=y-(slot_chunky_font?2:1);
+        Slot_Text(labels[n],31,text_y,ink);
         snprintf(row,sizeof(row),"%s",values[n]);
-        Slot_Text(row,207-(int)Slot_TextWidth(row),y-1,ink);
+        Slot_TextRight(row,slot_chunky_font?208:207,text_y,ink);
     }
     Slot_Clock();
 }
@@ -328,12 +371,12 @@ static void Slot_GameOptionsPanel(unsigned selected,const char *features,const c
 {
     const char *labels[]={"In-game features","Save type"};const char *values[]={features,save};
     unsigned i;Slot_Rect(10,42,220,76,Slot_PanelGround());
-    Slot_Text("Game options",22,49,Slot_PanelInk());
+    Slot_Centred("Game options",49,Slot_PanelInk());
     for(i=0;i<2;i++){
         int y=72+i*19;uint16_t ink=Slot_PanelInk();
         if(i==selected){Slot_Rect(17,y-2,206,14,Slot_SelectionGround());ink=Slot_SelectionInk();}
-        Slot_Text(labels[i],22,y-1,ink);
-        Slot_Text(values[i],218-(int)Slot_TextWidth(values[i]),y-1,ink);
+        Slot_Text(labels[i],slot_chunky_font?25:22,y-1,ink);
+        Slot_TextRight(values[i],slot_chunky_font?214:218,y-1,ink);
     }
 }
 static void Slot_Settings(const char *const *labels,const char *const *values,unsigned total,unsigned selected)
@@ -360,7 +403,7 @@ static void Slot_Help(unsigned page,unsigned hold,unsigned chord)
 {
     static const char *const menu[]={
         "Left/Right: choose game",
-        "L/R or Up/Down: change shelf",
+        "L/R or Up/Down: shelf",
         "A: play   Start: settings",
         "B: GBA game options / back",
         "Settings: Up/Down to select",
@@ -368,17 +411,17 @@ static void Slot_Help(unsigned page,unsigned hold,unsigned chord)
     char hold_line[36],menu_line[36];
     unsigned first=chord&-chord;
     const char *const ingame[]={"GBA Addons and GB/GBC:",hold_line,menu_line,
-        "Enable Hold to return in Settings.",
-        "Save states On enables save/load.",
+        "Settings: Hold to return",
+        "Save states On: save/load",
         "GB/GBC: B resumes the game."};
-    unsigned i;uint16_t ink=Slot_Ink();Slot_BlankShelf();
-    Slot_Text(page?"Help 2/2 - In-game":"Help 1/2 - Menu",18,14,ink);
+    uint16_t ink=Slot_Ink();Slot_BlankShelf();
+    Slot_Centred(page?"Help 2/2 - In-game":"Help 1/2 - Menu",14,ink);
     if(page){
-        snprintf(hold_line,sizeof(hold_line),"Hold %s 3s: return and eject",Slot_KeyName(hold));
+        snprintf(hold_line,sizeof(hold_line),"Hold %s 3s: eject",Slot_KeyName(hold));
         snprintf(menu_line,sizeof(menu_line),"%s+%s: in-game menu",Slot_KeyName(chord^first),Slot_KeyName(first));
     }
-    for(i=0;i<6;i++)Slot_Text((page?ingame:menu)[i],18,34+i*13,ink);
-    Slot_Text("Left/Right: pages   B: back",18,128,ink);
+    Slot_TextColumn(page?ingame:menu,6,34,13,ink);
+    Slot_Centred("Left/Right: pages   B: back",128,ink);
     Slot_Clock();
 }
 static void Slot_Board(const uint16_t *board,int board_h,const char *title,unsigned addon,unsigned platform)

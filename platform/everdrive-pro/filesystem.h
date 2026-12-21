@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "vendor/everdrive.h"
+#include "file_move.h"
 
 typedef unsigned UINT;
 typedef unsigned FRESULT;
@@ -148,9 +149,7 @@ static FRESULT f_rename(const char *from,const char *to)
         unsigned result=ed_fs_file_close();slot_ed_open_file=0;
         if(result)return result;
     }
-    unsigned result=ed_fs_file_copy((u8*)src,(u8*)dst,FA_WRITE|FA_CREATE_NEW);
-    if(result)return result;
-    return ed_fs_file_del((u8*)src);
+    return SlotEd_MoveFile((u8*)src,(u8*)dst);
 }
 static FRESULT f_chdir(const char *path)
 {

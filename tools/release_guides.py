@@ -116,6 +116,21 @@ INSTALLATION
 ADDING LABEL ARTWORK
 {artwork}
 
+CUSTOM BACKGROUNDS
+1. Open the THEME_STUDIO folder in this download and run Theme Studio.exe.
+2. Click Choose image and select your background. Keep image proportions
+   centres and crops it; turn that option off to stretch it to fill the screen.
+3. Choose a black, white or custom slot colour. Use the preview to check
+   both cartridge styles and the Home and Settings screens.
+4. Select your cartridge, click Select SD card... and choose the top level
+   of your card. Click Save to SD card and wait for confirmation.
+5. Safely eject the card and restart the GBA. Open Settings and change
+   Appearance to Custom.
+
+Install this version of slot. advance before using custom backgrounds.
+Theme Studio saves SYSTEM/SLOT/THEME.BIN; it does not install firmware.
+To change your background later, save a new theme and restart the GBA.
+
 ADDING YOUR NAME
 Open USERNAME.TXT at the top level of the card in a text editor. Enter your
 name on the first line and save the file. slot. advance displays up to

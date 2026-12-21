@@ -4,7 +4,7 @@ Theme Studio prepares a custom background and slot colour for EZ-FLASH Omega,
 the original Omega DE (Rev A/B), and EverDrive GBA Pro. It is one Windows EXE;
 no Python, compiler or internet connection is needed.
 
-1. Open Theme Studio and click **Choose image**. PNG, JPEG, WebP and BMP work.
+1. Open **THEME_STUDIO/Theme Studio.exe** from the extracted release and click **Choose image**. PNG, JPEG, WebP and BMP work.
 2. Leave **Keep image proportions** on for a centred crop, or turn it off to
    stretch the whole image across the screen. The app resizes it automatically.
 3. Choose a black, white or custom slot colour. Use the **Skeuomorphic** checkbox
@@ -13,7 +13,7 @@ no Python, compiler or internet connection is needed.
 5. Safely eject the card and restart the GBA. In slot. advance, open Settings
    and change **Appearance** to **Custom**.
 
-Use a slot. advance firmware version that supports Custom appearance.
+Install slot. advance v1.4 or later before using Custom appearance.
 Theme Studio saves only `SYSTEM/SLOT/THEME.BIN`; it does not include, copy or
 install firmware. For later background changes, save the theme and restart.
 The file is the same for all three cartridges and can be copied between cards.

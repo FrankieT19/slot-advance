@@ -2,17 +2,17 @@
 
 slot. advance is a port of [slot.](https://github.com/slot-cfw/slot) for the Game Boy Advance, using [DS Style](https://github.com/FrankieT19/omega-de-ds-style-kernel) as its underlying framework.
 
-Cartridge carousels for GBA, GB and GBC, with label artwork, cartridge colours, and Wood, Dark and Light themes. Supports EZ-FLASH Omega, the original Omega Definitive Edition, and EverDrive GBA Pro.
+Cartridge carousels for GBA, GB and GBC, with label artwork, cartridge colours, and Wood, Dark, Light and custom themes. Supports EZ-FLASH Omega, the original Omega Definitive Edition, and EverDrive GBA Pro.
 
 ## Install
 
-Download the ZIP for your cartridge below. The latest EverDrive Pro version is v1.3.1; the EZ-FLASH builds remain on v1.3.
+Download the ZIP for your cartridge below. Version v1.4 is available for all three cartridges.
 
 | Cartridge | Download |
 | --- | --- |
-| EZ-FLASH Omega | [Omega ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3/slot-advance-v1.3-omega.zip) |
-| Original Omega DE, Rev A / Rev B | [Omega DE ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3/slot-advance-v1.3-omega-de.zip) |
-| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.3.1/slot-advance-v1.3.1-everdrive-pro.zip) |
+| EZ-FLASH Omega | [Omega ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-omega.zip) |
+| Original Omega DE, Rev A / Rev B | [Omega DE ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-omega-de.zip) |
+| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-everdrive-pro.zip) |
 
 The newer DE B / EZODE-B and EverDrive GBA Mini / X5 are not supported.
 
@@ -66,6 +66,18 @@ If Cart Studio offers **Download for slot. advance** instead, download and extra
 **Converter fallback:** if Cart Studio only supplies ordinary labels, make sure its `Labels` folder is on your card. Open **Label Converter.exe**, click **Select SD card...**, select the card's top-level folder, then click **Convert labels and shells**. Wait for **Done** before safely ejecting the card. You do not need to eject it between using Cart Studio and running the converter.
 
 Both cartridge families use the same converted artwork. To reuse it on another card, copy the whole `SYSTEM/SLOT` folder and keep the ROM filenames unchanged.
+
+## Custom backgrounds
+
+The Windows **Theme Studio** is included in every download. Install slot. advance v1.4 first, then:
+
+1. Open the extracted **THEME_STUDIO** folder and run **Theme Studio.exe**.
+2. Click **Choose image** and select your background. Leave **Keep image proportions** on for a centred crop, or turn it off to stretch the whole image across the screen.
+3. Choose a black, white or custom slot colour. Use the preview to check both cartridge styles and the Home and Settings screens.
+4. Select your cartridge, click **Select SD card...** and choose the card's top-level folder. Click **Save to SD card** and wait for confirmation.
+5. Safely eject the card and restart the GBA. Open Settings and change **Appearance** to **Custom**.
+
+Theme Studio resizes the image and saves `SYSTEM/SLOT/THEME.BIN`. It does not install firmware. To change your background later, save a new theme and restart the GBA. The same theme file works on all three cartridges.
 
 ## Controls
 

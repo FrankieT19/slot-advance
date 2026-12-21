@@ -33,7 +33,7 @@ def main():
         handle=lib._handle;del lib
         C.windll.kernel32.FreeLibrary.argtypes=[C.c_void_p];C.windll.kernel32.FreeLibrary(handle)
         assert code==0,'Frontend host integration failed'
-        report={'status':'pass','checks':checks,'failed':0,'scope':'Actual Pro game-option bridge with mocked MCU/native loader calls: Normal/Safe, all six save choices, RTC/sensor preservation, native config/profile transactions, interrupted writes, automatic detection and unchanged game saves.'}
+        report={'status':'pass','checks':checks,'failed':0,'scope':'Actual Pro game-option bridge with mocked MCU/native loader calls: Normal/Safe, all six save choices, RTC/sensor preservation, native config/profile transactions, partial copies during backup/promotion/rollback, blocked cleanup, repeated retries, preservation of existing destinations, automatic detection and unchanged game saves.'}
         (ROOT/'work/everdrive-pro/game-options-validation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

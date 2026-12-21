@@ -1,36 +1,37 @@
-# v1.2.2 validation
+# v1.4 software audit
 
-The maintainer confirmed the left-scroll hitch fix on Omega DE hardware. Both v1.2.2 kernels were rebuilt from the same carousel code. The draw-cache test covers bank reuse in both directions, and the navigation test checks that opposite inputs produce mirrored motion.
+The audit corrected Chunky-font clipping on Omega Help, panel overflow in its hotkey hint, and overlapping DE LED labels/values. Both fonts now pass checks of the actual menu text, including every rebindable hotkey pair and all LED colours. The loading ring uses the custom background's contrast choice rather than treating every Custom appearance as dark.
+
+Headings are centred, Help lists are centred as a group, and Chunky's settings baseline is raised by one pixel. Right-aligned values use the visible glyph edge. The game-options popup has equal nine-pixel padding inside its selection bar. Centred Chunky text uses the actual ink bounds rather than the blank columns of its character cells. The same renderer is used in Theme Studio.
+
+The Pro native game-options transaction now recovers a valid backup before replacing it. Both native and frontend file moves reject existing destinations and clean up partial copies while retaining their source. Fault-injection tests cover backup, promotion, rollback, blocked cleanup, repeated retries and failed source deletion. Game-save fixtures remain unchanged.
+
+## Verified results
+
+- Omega frontend: 11,767 assertions, no failures. This includes the DE settings UI, font/title persistence, Help and menu bounds, artwork streaming, launch delegation and settings failures.
+- Pro frontend: 5,663 assertions, no failures; normal and mixed favourites shelves, custom themes, font/title settings and artwork caching.
+- Pro native game options: 483 assertions, no failures, including the new transaction regressions. Native ROM configuration routines pass a separate 1,941 checks.
+- Real Pro filesystem adapter: both styles and all three shelves, repeated partial-copy failures, destination preservation and interleaved file handles.
+- Text alignment: 228 visible-pixel checks, including every printable Chunky glyph, mixed headings, right alignment, equal settings/popup padding and vertical row centring.
+- Theme model: 14 tests. Native preview matches every RGB555 pixel of the ARM renderer in 192 cases: 96 custom and 96 built-in, across both backends, fonts, styles, titles and Home/Settings.
+- Standalone Theme Studio: 24 renders, three card-save targets, layout checks at 1100x820 and 1040x690, no clipped/garbled controls, no bundled firmware, and only `SYSTEM/SLOT/THEME.BIN` written.
+- Pro firmware: valid nested CRCs, identical restoration firmware, unchanged non-menu components, matching payload and emulator files. Bridge: 16 cases; real payload CRT/settings smoke test passes.
+- Pro return fade: four display variants remain black across handoff and fade back, with the native menu's display behaviour retained.
+- Navigation: 84,000 comparisons against an independent spring model; mirrored directions and unchanged hold timing.
+- Omega startup save: five fault/retry checks. Return context: 71 checks, including cold-start rejection. The latter used libtcc directly because Windows blocks the standalone tcc.exe with a DLL-relocation error.
+- All three release ZIPs pass independent archive, file-list, binary/hash and README checks. Each contains the same `THEME_STUDIO/Theme Studio.exe`, the converter, an empty username file and its cartridge files. No demo previews or user games/saves are included.
 
 ## Build limits
 
 | Target | Kernel bytes | Headroom below 2 MiB | Static EWRAM | IWRAM headroom to user stack |
 | --- | ---: | ---: | ---: | ---: |
-| omega | 1,752,988 | 344,164 | 249,912 | 10,624 |
-| omega-de | 1,753,116 | 344,036 | 249,912 | 10,208 |
+| omega | 1,743,612 | 353,540 | 249,912 | 10,296 |
+| omega-de | 1,744,564 | 352,588 | 249,912 | 9,888 |
 
-Built with devkitARM GCC 16.1.0 for ARM7TDMI. The native addon occupies 6,432 bytes of its 8 KiB patch window. Both kernels pass ROM, EWRAM and IWRAM guards. Embedded emulator IWRAM headroom is 400 bytes for Omega and 280 bytes for Omega DE. The emulator fade keeps normal display IRQ handling active until black.
+Both Omega addon patches remain 6,476 bytes. Pro's payload is 448,888 bytes, its bridge is 8,880 bytes and the EFU is 472,880 bytes; all build guards pass. Theme Studio is 19,239,868 bytes and embeds no firmware.
 
-## Checks
+The current kernel hashes are recorded in [build-report.json](../build-report.json), the app hash in [its build manifest](../app/theme-build.json), and ZIP hashes in [release validation](release-validation.json).
 
-- **268 full-emulator assertions:** GB/GBC battery-save fixtures across both cartridge builds with the emulated LCD on and off; controls, save round trips, Restart, SGB border suppression, active scanline DMA and fade frames. Starting exit at scanline 80 reproduced the previous raster fault; the corrected code produces no striped frames and the menu fades through eight decreasing brightness levels.
-- **Six reset/transition checks:** production copied reset assembly, BIOS calls and the real black-entry CRT, with captured fade-out, black handoff and fade-in frames.
-- **2,679 host frontend checks** cover draw-cache reuse, the clock toggle, shelf restoration, settings faults, cache streaming, reversed insertion frames, and launch timing.
-- **1,024 native addon checks** cover the in-game menu, warm return marker, and fade to and from black through both return controls. The Select-hold test uses a display window and active scanline DMA.
-- Frame captures verify that the loading icon appears on the ninth VBlank after activation on all three shelves.
-- **2,513 emulator-controls checks:** 180 physical VBlank hold threshold, release gates, menu priority, disabled hold, repeated fast-forward samples and clock wrap.
-- **71 return-context checks:** one-shot consumption, correct systems, cold-boot rejection, damaged records/options, safe filenames and SRAM banking.
-- **Four real-startup checks and five updater-header tests:** warm-cookie preservation through CRT RAM clearing, cold-reset rejection, unchanged updater header and guarded entry hooks.
-- Both ZIPs pass integrity and minimal-content checks. The converter is unchanged from v1.0.
+## Limits
 
-See [GB/GBC validation](GB_GBC_TEST.md) for the raster regression and fixture limits. Host/emulator tests do not reproduce the physical FPGA/SD bus or establish every game's save-state, sleep and cheat compatibility. Earlier converter, motion, audio and save-recovery reports remain alongside these results.
-
-## Kernel SHA-256
-
-`ezkernel.bin`
-
-`d3c3b55cc0c008a424dfdd7dc7bad0043b81d1195670fe2e227d9f606942cf2a`
-
-`ezkernelnew.bin`
-
-`664d980e0f7df95d9b348a0b1d7c453859d5749a1a562d63024779a211766739`
+These are host/emulator and packaging checks. The v1.4 themes, Omega font/title additions, per-game launch/save choices and real SD error behaviour still need physical-cartridge confirmation. The existing native save paths, emulator formats and hardware-specific loaders are retained. No physical game-save reliability or universal game compatibility is inferred from these fixtures.
