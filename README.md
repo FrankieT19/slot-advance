@@ -6,15 +6,18 @@ Cartridge carousels for GBA, GB and GBC, with label artwork, cartridge colours, 
 
 ## Install
 
-Download the ZIP for your cartridge below. Version v1.4 is available for all three cartridges.
+Download the ZIP for your cartridge below. Version v1.4.1 is available for the three supported cartridges. An experimental Mini test build is also included.
 
 | Cartridge | Download |
 | --- | --- |
-| EZ-FLASH Omega | [Omega ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-omega.zip) |
-| Original Omega DE, Rev A / Rev B | [Omega DE ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-omega-de.zip) |
-| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4/slot-advance-v1.4-everdrive-pro.zip) |
+| EZ-FLASH Omega | [Omega ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4.1/slot-advance-v1.4.1-omega.zip) |
+| Original Omega DE, Rev A / Rev B | [Omega DE ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4.1/slot-advance-v1.4.1-omega-de.zip) |
+| EverDrive GBA Pro | [EverDrive Pro ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4.1/slot-advance-v1.4.1-everdrive-pro.zip) |
+| EverDrive GBA Mini — **TEST** | [Mini TEST ZIP](https://github.com/FrankieT19/slot-advance/releases/download/v1.4.1/slot-advance-v1.4.1-everdrive-mini-TEST.zip) |
 
-The newer DE B / EZODE-B and EverDrive GBA Mini / X5 are not supported.
+The newer DE B / EZODE-B is not supported. The Mini build has passed software checks but has not been tested on a physical cartridge. Back up your complete card and saves before trying it. Older EverDrive GBA X5 models have not been tested.
+
+**Mini users:** follow the separate Mini steps below instead. Rename the original menu before copying the supplied files. The following steps apply to Omega, Omega DE and Pro.
 
 1. Extract the ZIP on your computer and back up your SD card and saves.
 2. Open the extracted **`SD_CARD`** folder. Copy everything inside it to the **top level of your SD card**, rather than copying the `SD_CARD` folder itself. The top level is the first folder you see when opening the card, such as `D:\` on Windows. Add the supplied files to any existing folders. If you are updating, keep your saves and `USERNAME.TXT`, and replace the other supplied program files.
@@ -37,11 +40,23 @@ Keep your existing `edgba` folder on the card and add the supplied files to it. 
 
 For future updates, copy all the supplied `SD_CARD` contents again before installing `slot-advance-pro.efu`. The update needs both that file and `SLOTADV/FRONTEND.BIN`. The ZIP's README also explains how to restore the original EverDrive firmware.
 
+### EverDrive GBA Mini — test build
+
+Use a FAT32 card that already boots the original EverDrive Mini menu.
+
+1. Before copying the supplied files, open `GBASYS` on your card and rename the original `GBAOS.gba` to **`STOCK.GBA`**. Keep that file so Settings → EverDrive menu can open the original menu. If updating an existing slot. advance installation, keep your existing `STOCK.GBA` instead.
+2. Copy the contents of this download's `SD_CARD` folder to the top level of the card, adding files to the existing folders. Keep your saves and `USERNAME.TXT` when updating.
+3. Safely eject the card, put it back into the Mini and turn on the GBA. It should open slot. advance directly. No firmware flashing is needed.
+
+The Mini includes font and title options, favourites, labels, custom themes and Theme Studio. It uses Jagoomba for GB/GBC, with **L+R** opening its emulator menu. Power off and on to return to the shelves. GBA in-game menus, save states and hold-to-return are not available on the Mini.
+
+To uninstall, delete slot. advance's `GBASYS/GBAOS.gba` and rename `STOCK.GBA` back to `GBAOS.gba`. The included README has the complete Mini instructions.
+
 ## Artwork
 
 Add your games to the card before using [slot. Cart Studio](https://studio.slot-cfw.fyi/). It finds label artwork and lets you choose cartridge colours.
 
-### EverDrive GBA Pro
+### EverDrive GBA Pro / Mini
 
 Use Cart Studio to get the labels, then use the included Windows converter to prepare them for slot. advance:
 
@@ -65,11 +80,11 @@ If Cart Studio offers **Download for slot. advance** instead, download and extra
 
 **Converter fallback:** if Cart Studio only supplies ordinary labels, make sure its `Labels` folder is on your card. Open **Label Converter.exe**, click **Select SD card...**, select the card's top-level folder, then click **Convert labels and shells**. Wait for **Done** before safely ejecting the card. You do not need to eject it between using Cart Studio and running the converter.
 
-Both cartridge families use the same converted artwork. To reuse it on another card, copy the whole `SYSTEM/SLOT` folder and keep the ROM filenames unchanged.
+All cartridge versions use the same converted artwork. To reuse it on another card, copy the whole `SYSTEM/SLOT` folder and keep the ROM filenames unchanged.
 
 ## Custom backgrounds
 
-The Windows **Theme Studio** is included in every download. Install slot. advance v1.4 first, then:
+The Windows **Theme Studio** is included in every download. Install slot. advance v1.4 or later first, then:
 
 1. Open the extracted **THEME_STUDIO** folder and run **Theme Studio.exe**.
 2. Click **Choose image** and select your background. Leave **Keep image proportions** on for a centred crop, or turn it off to stretch the whole image across the screen.
@@ -77,7 +92,7 @@ The Windows **Theme Studio** is included in every download. Install slot. advanc
 4. Select your cartridge, click **Select SD card...** and choose the card's top-level folder. Click **Save to SD card** and wait for confirmation.
 5. Safely eject the card and restart the GBA. Open Settings and change **Appearance** to **Custom**.
 
-Theme Studio resizes the image and saves `SYSTEM/SLOT/THEME.BIN`. It does not install firmware. To change your background later, save a new theme and restart the GBA. The same theme file works on all three cartridges.
+Theme Studio resizes the image and saves `SYSTEM/SLOT/THEME.BIN`. It does not install firmware. To change your background later, save a new theme and restart the GBA. The same theme file works on every cartridge version.
 
 ## Controls
 
@@ -88,19 +103,19 @@ Theme Studio resizes the image and saves `SYSTEM/SLOT/THEME.BIN`. It does not in
 | A | Play |
 | Start | Settings |
 | B | GBA game options; back in menus |
-| Select | Toggle favourite on EverDrive Pro |
+| Select | Toggle favourite on EverDrive Pro / Mini |
 
 In Settings, press **Up / Down** to choose an item, **A** to open or change it, and **B** to return to the previous menu.
 
-By default, **Start + Select** opens the in-game menu. Hold **Select for three seconds** to return to the shelf with the eject animation. To change the shortcuts, open Settings and choose **In-game hotkeys**. On Omega, set **Boot mode** to **Addons** in Settings to use the GBA shortcuts; this is the default. On EverDrive Pro, the GBA shortcuts work in games supported by its original in-game menu.
+On Omega and Pro, **Start + Select** opens the in-game menu. Hold **Select for three seconds** to return to the shelf with the eject animation. To change the shortcuts, open Settings and choose **In-game hotkeys**. On Omega, set **Boot mode** to **Addons** in Settings to use the GBA shortcuts; this is the default. On EverDrive Pro, the GBA shortcuts work in games supported by its original in-game menu.
 
-Press **B** on a GBA game to change its **In-game features** or **Save type**. Press **A** or **Left / Right** to change a choice, and **B** to close. Choices are remembered for that game and save immediately. **Default** follows your usual boot mode. **Off** uses Clean boot on Omega or Safe boot on EverDrive, disabling that game's in-game features. Leave **Save type** on **Auto** unless a game needs a specific type.
+On Omega and Pro, press **B** on a GBA game to change its **In-game features** or **Save type**. Press **A** or **Left / Right** to change a choice, and **B** to close. Choices are remembered for that game and save immediately. **Default** follows your usual boot mode. **Off** uses Clean boot on Omega or Safe boot on EverDrive, disabling that game's in-game features. Leave **Save type** on **Auto** unless a game needs a specific type. On Mini, this popup offers **Save type** and **In-game RTC** instead.
 
 GB/GBC borders are disabled by default. To hide the clock, open Settings and set **Show clock** to **Off**. To add your name to the footer, open `USERNAME.TXT` at the top level of the card in a text editor, enter your name on the first line and save the file. slot. advance displays up to 10 characters. Leave the file empty if you do not want a name.
 
-**Omega:** use **Set date and time** and **Cartridge settings** for the clock and EZ-FLASH options. **EverDrive Pro:** use **EverDrive menu** for the clock and cartridge options. The original EverDrive menu is reached through Settings.
+**Omega:** use **Set date and time** and **Cartridge settings** for the clock and EZ-FLASH options. **EverDrive Pro:** use **EverDrive menu** for the clock and cartridge options. **Mini test build:** use **Set date and time** for the clock. The original EverDrive menu is reached through Settings.
 
-All three versions offer **Thin / Chunky** fonts and optional game titles. EverDrive Pro also offers an alphabetical favourites shelf.
+All versions offer **Thin / Chunky** fonts and optional game titles. EverDrive Pro and the Mini test build also offer an alphabetical favourites shelf.
 
 ## Moving between cartridges
 
@@ -116,6 +131,8 @@ All three versions offer **Thin / Chunky** fonts and optional game titles. EverD
 
 slot. design by [Brandon Kowalski and contributors](https://github.com/slot-cfw/slot), with cartridge artwork by [Markus](https://github.com/MarkusMaribu). GBA port and DS Style by [frankiet19](https://github.com/FrankieT19), built on the EZ-FLASH kernels and SimpleLight.
 
-The EverDrive port uses Krikzz's native loader and in-game menu, with hardware research informed by [EverFront](https://github.com/nelynes/everfront). GB/GBC use a modified [Satoru](https://github.com/Excalica/Satoru) build on Pro and Jagoomba on Omega. The optional Chunky font is [Unscii](https://github.com/viznut/unscii) by viznut.
+The EverDrive Pro port uses Krikzz's native loader and in-game menu, with hardware research informed by [EverFront](https://github.com/nelynes/everfront). GB/GBC use a modified [Satoru](https://github.com/Excalica/Satoru) build on Pro and Jagoomba on Omega and Mini. The optional Chunky font is [Unscii](https://github.com/viznut/unscii) by viznut.
+
+The experimental Mini backend adapts cartridge and save routines from [Warp Drive by Sergio Ayala](https://github.com/sergiosmartdesign/Warp-Drive).
 
 [Build instructions](docs/BUILD.md) · [Cartridge comparison](docs/CARTRIDGE_PARITY.md) · [Licence](LICENSE) · [Notices](NOTICE.md)

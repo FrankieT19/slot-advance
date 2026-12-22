@@ -1,6 +1,6 @@
-# EverDrive GBA Mini local port
+# EverDrive GBA Mini test build
 
-This backend is an untested-on-hardware local build. The Pro firmware bridge
+This backend is an experimental build, not yet tested on hardware. The Pro firmware bridge
 and its MCU API are not used on the Mini.
 
 The original Mini bootloader reads `GBASYS/GBAOS.gba`, with an initial 128 KiB
@@ -75,5 +75,5 @@ None of these substitutes for a physical Mini. Before broader distribution,
 test a backed-up FAT32 card for cold boot, both font styles, labels/themes,
 save changes surviving power cycles, all save types including 512-byte EEPROM,
 32 MiB ROMs, RTC games/date setting, the original-menu link, and saves after
-switching between the original menu and slot. advance. Keep this port local
-until those checks pass.
+switching between the original menu and slot. advance. Distribute this port
+only as a test build until those checks pass.

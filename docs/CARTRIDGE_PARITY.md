@@ -1,4 +1,4 @@
-# Cartridge comparison for v1.4
+# Cartridge comparison for v1.4.1
 
 All three builds share the custom-theme format, artwork folders, fonts and optional game titles. Cartridge loaders, save handling and hardware settings remain native to each cartridge.
 
@@ -22,7 +22,7 @@ All three builds share the custom-theme format, artwork folders, fonts and optio
 | Favourites shelf | No; earlier prototype was withdrawn for browsing lag | Alphabetical mixed shelf; up to the scanned 1,536 games |
 | Font and title choices | Thin/Chunky and Show titles; Thin default | Same choices; Chunky default |
 
-Favourites remain Pro-only. This update adds font and title choices to Omega without restoring its withdrawn favourites prototype.
+Favourites remain Pro-only among the supported builds; the experimental Mini also includes them. This update adds font and title choices to Omega without restoring its withdrawn favourites prototype.
 
 ## Cartridge-specific functions
 
@@ -51,4 +51,16 @@ The preparation checks compile all three targets, enforce kernel/firmware/RAM bu
 
 The v1.4 audit covers custom-theme validation and fallback, exact preview/framebuffer comparisons, both fonts and title visibility, per-game options, interrupted settings writes and package contents. Fault-injection tests include partial copies, failed rollback and repeated retries; they verify that configuration recovery leaves game saves unchanged.
 
-Software checks do not replace a cartridge test. The v1.3.1 EverDrive IRQ and return fixes are retained. The v1.4 custom themes, new Omega font/title options and per-game boot/save choices still need confirmation on the physical cartridges before release.
+Software checks do not replace a cartridge test. The released v1.4 behaviour and earlier EverDrive IRQ/return fixes are retained. v1.4.1 updates the Omega NOR interrupt guard and the converter's macOS metadata filtering. Physical NOR timing still needs confirmation on a cartridge.
+
+## EverDrive GBA Mini — TEST
+
+The separate Mini test download shares fonts, titles, favourites, labels,
+custom themes and Theme Studio with Pro. It boots from `GBASYS/GBAOS.gba`
+and loads its frontend from `SLOTADV/MINI.BIN`; it does not use a Pro EFU.
+It offers per-game save type/RTC settings and a clock editor, and keeps
+native Mini save folders. GB/GBC use Jagoomba with borders disabled.
+GBA in-game menus, states, hotkeys and powered-return ejection are absent.
+
+Software and emulator checks pass, but the Mini has not been tested on a
+physical cartridge. See [Mini implementation and test limits](EVERDRIVE_MINI.md).

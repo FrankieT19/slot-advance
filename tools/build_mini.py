@@ -95,8 +95,10 @@ def package(output,emulator,converter,studio):
     if converter:shutil.copy2(converter,output/'Label Converter.exe')
     if studio:
         (output/'THEME_STUDIO').mkdir(exist_ok=True);shutil.copy2(studio,output/'THEME_STUDIO/Theme Studio.exe')
-    (output/'README.txt').write_text((ROOT/'platform/everdrive-mini/README.txt').read_text(),newline='\n')
-    archive=output.with_suffix('.zip')
+    from release_guides import guide
+    version=re.search(r'SLOT_DISPLAY_VERSION "([^"]+)"',(ROOT/'common/slot_version.h').read_text()).group(1)
+    (output/'README.txt').write_text(guide('everdrive-mini',version),encoding='utf-8',newline='\n')
+    archive=output.parent/(output.name+'.zip')
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
         for path in sorted(output.rglob('*')):z.write(path,path.relative_to(output))
     return archive

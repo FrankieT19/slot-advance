@@ -1,6 +1,6 @@
-slot. advance - EverDrive GBA Mini local test
+slot. advance @VERSION@ - EverDrive GBA Mini TEST
 
-This is a local test build. It has not been tested on a physical GBA Mini.
+This is an experimental test build. It has not been tested on a physical GBA Mini.
 Back up your complete SD card, including GBASYS and your saves, before testing.
 
 INSTALLATION
@@ -8,8 +8,10 @@ INSTALLATION
 1. Open the SD card on your computer. Inside GBASYS, rename the original
    GBAOS.gba file to STOCK.GBA. Keep it there so Settings > EverDrive menu
    can open the original menu. Do not rename slot. advance's boot file.
+   If updating slot. advance, keep your existing STOCK.GBA and skip this rename.
 2. Copy everything inside SD_CARD to the top level of your SD card.
    Merge the folders when asked. Keep the other files already in GBASYS.
+   If updating, keep your existing saves and USERNAME.TXT.
 3. Put your games in Games/GBA, Games/GB and Games/GBC.
 4. Safely eject the card and turn on the GBA. It should open slot. advance.
 

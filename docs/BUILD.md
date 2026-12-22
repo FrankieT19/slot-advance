@@ -130,7 +130,7 @@ python tools/test_everdrive_romconfig.py --stock-menu ../ed-pro-sdk/menu.gba --c
 These use disposable fixtures and do not access an inserted SD card. Physical
 Normal/Safe/Clean/Addons launches and saving still require cartridge testing.
 
-## Local EverDrive GBA Mini
+## EverDrive GBA Mini test build
 
 The Mini uses a separate SD boot file, not a Pro EFU. See
 [the Mini implementation and test limits](EVERDRIVE_MINI.md). Use the same
@@ -140,7 +140,7 @@ pinned Jagoomba source checkout as the Omega emulator build:
 python tools/build_mini_emulator.py --source path/to/jagoombacolor
 python tools/build_theme_resources.py --tcc ../tcc/tcc
 python tools/build_theme_app.py
-python tools/build_mini.py --emulator work/everdrive-mini/emulator/SLOTGB.GBA --converter app/slot-advance-label-converter-v1.0.exe --studio app/slot-advance-theme-studio-v1.4.exe
+python tools/build_mini.py --emulator work/everdrive-mini/emulator/SLOTGB.GBA --converter app/slot-advance-label-converter-v1.0.exe --studio app/slot-advance-theme-studio-v1.4.1.exe
 python tools/test_mini.py --tcc ../tcc/tcc
 python tools/test_mini_runtime.py --core ../mgba-core/mgba_libretro.dll
 python tools/test_theme_preview.py --core ../mgba-core/mgba_libretro.dll
@@ -149,3 +149,7 @@ python tools/test_theme_preview.py --core ../mgba-core/mgba_libretro.dll
 The resulting local ZIP contains `SD_CARD`, Label Converter, Theme Studio and
 the Mini installation guide. No command above accesses an inserted card or
 publishes a release. Test on hardware with backed-up saves before distribution.
+
+To include the verified Mini folder in a release, pass `--mini-dir` to
+`tools/package.py`. It creates a separate `everdrive-mini-TEST.zip`; the
+Omega and Pro downloads retain their regular names and status.

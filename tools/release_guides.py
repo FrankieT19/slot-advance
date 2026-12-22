@@ -4,9 +4,13 @@ FOLDERS = {
     'omega': 'EZ-FLASH Omega',
     'omega-de': 'EZ-FLASH Omega DE',
     'everdrive-pro': 'EverDrive GBA Pro',
+    'everdrive-mini': 'EverDrive GBA Mini TEST',
 }
 
 def guide(target, version):
+    if target == 'everdrive-mini':
+        from pathlib import Path
+        return (Path(__file__).resolve().parents[1]/'platform/everdrive-mini/README.txt').read_text(encoding='utf-8').replace('@VERSION@',version)
     model = FOLDERS[target]
     if target == 'everdrive-pro':
         install = '''Keep the existing edgba folder on your card. Add the supplied files to it;

@@ -1,6 +1,6 @@
 # Moving between cartridges
 
-Games and artwork use the same folders on all three versions:
+Games and artwork use the same folders on all cartridge versions:
 
 - `Games/GBA`, `Games/GB` and `Games/GBC` for ROMs.
 - `SYSTEM/SLOT` for converted cartridge artwork. Copy the whole folder.
@@ -8,7 +8,7 @@ Games and artwork use the same folders on all three versions:
 
 Keep ROM filenames unchanged so their labels and native saves still match. Each shelf displays up to 512 games. Install the destination cartridge's own kernel or firmware using its release ZIP.
 
-Settings are kept separately: Omega uses `SYSTEM/SLOT/SETTINGS.TXT`; EverDrive Pro uses `SLOTADV/SETTINGS.TXT`. This keeps cartridge options from overwriting each other. Favourites are a Pro feature and live in `SYSTEM/SLOT/FAVOURITES.TXT`.
+Settings are kept separately: Omega uses `SYSTEM/SLOT/SETTINGS.TXT`; EverDrive Pro uses `SLOTADV/SETTINGS.TXT`. This keeps cartridge options from overwriting each other. The Mini test build uses `SLOTADV/MINI.TXT`. Favourites are available on Pro and Mini and live in `SYSTEM/SLOT/FAVOURITES.TXT`.
 
 ## Saves
 
@@ -49,3 +49,18 @@ python satorusave.py import bram.srm Game.gbc battery.sav --no-clock --out trans
 Use **export** when moving from Pro and **import** when moving to Pro. Work on copies, then put the completed container back under the destination's native filename. Do not load an older save state after importing, as it can restore older progress. Set a game's clock through its normal clock controls if needed.
 
 The save locations are confirmed against the cartridge backends and [EverDrive documentation](https://krikzz.com/pub/support/everdrive-gba/pro-series/ed-gba-pro-manual.pdf). Cross-cartridge save transfers still need testing on hardware.
+
+## EverDrive GBA Mini test build
+
+The Mini keeps GBA saves in `GBASYS/save/Game.srm`, `.eep` or `.fla`, and
+GB/GBC emulator saves in `GBASYS/emusave/Game.srm`. Power off and on after
+saving in a game, then let the frontend finish backing up that save before
+moving files. Do the same on the destination Mini after creating its save.
+
+For GBA transfers, use the destination's existing filename and a matching raw
+save type and size, as described above. Mini GB/GBC saves are Jagoomba
+containers; use Goomba Save Manager to move a plain battery save between
+containers. Renaming an Omega or Pro container is not a conversion.
+
+The Mini is experimental. Keep backups; physical save handling and transfers
+still need hardware testing.

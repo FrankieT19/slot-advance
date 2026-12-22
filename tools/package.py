@@ -17,6 +17,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir',type=Path,default=DIST)
     parser.add_argument('--everdrive-dir',type=Path,help='Verified Pro build folder to include as a third ZIP')
+    parser.add_argument('--mini-dir',type=Path,help='Verified Mini build folder; publish as a separate TEST ZIP')
     parser.add_argument('--theme-studio',type=Path,help='Verified Theme Studio EXE; defaults to its app build manifest')
     args=parser.parse_args()
     DIST=args.output_dir.resolve()
@@ -74,6 +75,29 @@ def main():
         packages.append({'model':'everdrive-pro','file':archive.name,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
                          'converter_included':True,'theme_studio_included':True,'empty_username_included':True,'files':len(files),
                          'zip_integrity':'pass','firmware_sha256':firmware['custom_sha256']})
+    if args.mini_dir:
+        folder=args.mini_dir.resolve()
+        mini=json.loads((ROOT/'work/everdrive-mini/build.json').read_text())
+        emulator=json.loads((ROOT/'work/everdrive-mini/emulator/build.json').read_text())
+        stages={stage['stage']:stage for stage in mini['stages']}
+        for stage,name in [('boot','SD_CARD/GBASYS/GBAOS.gba'),('frontend','SD_CARD/SLOTADV/MINI.BIN')]:
+            data=(folder/name).read_bytes()
+            assert len(data)==stages[stage]['bytes'] and hashlib.sha256(data).hexdigest()==stages[stage]['sha256']
+        assert stages['boot']['bytes']<=0x20000 and stages['frontend']['bytes']<=0x200000
+        image=(folder/'SD_CARD/GBASYS/emu/SLOTGB.GBA').read_bytes()
+        assert len(image)==emulator['bytes'] and hashlib.sha256(image).hexdigest()==emulator['sha256']
+        assert (folder/'README.txt').read_text(encoding='utf-8')==cartridge_guide('everdrive-mini',VERSION)
+        assert (folder/'Label Converter.exe').read_bytes()==converter
+        assert (folder/studio_name).read_bytes()==studio
+        assert (folder/'SD_CARD/USERNAME.TXT').read_bytes()==b''
+        names=['README.txt','Label Converter.exe',studio_name,'SD_CARD/GBASYS/GBAOS.gba',
+               'SD_CARD/SLOTADV/MINI.BIN','SD_CARD/GBASYS/emu/SLOTGB.GBA','SD_CARD/USERNAME.TXT']
+        files={name:(folder/name).read_bytes() for name in names}
+        archive=DIST/('slot-advance-'+VERSION+'-everdrive-mini-TEST.zip')
+        write_package(archive,files,['Games/GBA','Games/GB','Games/GBC','SYSTEM/SLOT/MINI'])
+        packages.append({'model':'everdrive-mini','file':archive.name,'sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+                         'converter_included':True,'theme_studio_included':True,'empty_username_included':True,
+                         'files':len(files),'zip_integrity':'pass','test_build':True,'hardware_tested':False})
     (ROOT/'validation/release-validation.json').write_text(json.dumps({'status':'pass','version':VERSION,
         'theme_studio_sha256':theme_app['sha256'],'packages':packages},indent=2)+'\n',encoding='utf-8')
 
