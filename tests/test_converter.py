@@ -78,6 +78,17 @@ class ConverterTests(unittest.TestCase):
     def test_corrupt_image_rejected(self):
         z=self.export({'Labels/GBA/A.png':b'not a PNG'})
         with self.assertRaises(OSError):c.convert(z,self.base/'out')
+    def test_macos_metadata_ignored(self):
+        # Resource forks are AppleDouble, not images; __MACOSX mirrors the archive.
+        z=self.export({'Labels/GBA/A.png':self.png(),'Labels/GBA/._A.png':b'not a PNG',
+                       '__MACOSX/Labels/GBA/._A.png':b'not a PNG','.DS_Store':b'junk'})
+        report=c.convert(z,self.base/'out')
+        self.assertEqual([item['stem'] for item in report['items']],['A'])
+        d=self.base/'Labels/GBA';d.mkdir(parents=True)
+        (d/'A.png').write_bytes(self.png())
+        (d/'._A.png').write_bytes(b'not a PNG')
+        (self.base/'Labels/.DS_Store').write_bytes(b'junk')
+        self.assertEqual([item['stem'] for item in c.convert(d.parent,self.base/'out')['items']],['A'])
     def test_source_cannot_be_overwritten(self):
         d=self.base/'Labels/GBA';d.mkdir(parents=True);(d/'A.png').write_bytes(self.png())
         with self.assertRaises(ValueError):c.convert(d.parent,d.parent)
