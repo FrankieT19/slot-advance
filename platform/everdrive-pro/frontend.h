@@ -10,9 +10,14 @@
 #include "slot_clock.h"
 #include "slot_game_options_io.h"
 #define SLOT_DIR "/SYSTEM/SLOT"
+#ifndef SLOT_CONFIG
 #define SLOT_CONFIG "/SLOTADV/SETTINGS.TXT"
 #define SLOT_CONFIG_TMP "/SLOTADV/SETTINGS.TMP"
 #define SLOT_CONFIG_BAK "/SLOTADV/SETTINGS.BAK"
+#endif
+#ifndef SLOT_EMULATOR_GUIDE
+#define SLOT_EMULATOR_GUIDE "Copy edgba from the update"
+#endif
 /* Pro RAM1: artwork after favourites, below the file table/save cache. */
 #define SLOT_CACHE_BASE 0x08680000
 #define SLOT_CACHE_STRIDE 0x6000
@@ -516,7 +521,7 @@ static void Slot_Play(void)
     Launcher_BeginLaunchScreen();
     Slot_CancelArt();
     if(!SlotEd_EmulatorReady(Slot_GamePlatform(index))){
-        Slot_Message("GB/GBC emulator missing","Copy edgba from the update");wait_btn();return;
+        Slot_Message("GB/GBC emulator missing",SLOT_EMULATOR_GUIDE);wait_btn();return;
     }
     slot_config_dirty=1;
     if(!Slot_SaveConfig()) {
@@ -550,7 +555,11 @@ static unsigned Slot_OptionsPath(char path[256])
     else n=snprintf(path,256,"%s/%s",currentpath,Slot_GameFilename(index));
     return n>0 && n<256;
 }
+#ifdef SLOT_EVERDRIVE_MINI
+#include "../everdrive-mini/game_menu.h"
+#else
 #include "slot_game_menu.h"
+#endif
 static void Slot_ShowAbout(void)
 {
     unsigned armed=0;
@@ -565,8 +574,13 @@ static void Slot_ShowAbout(void)
         if(Slot_DialogCanClose(&armed,keysHeld(),keysDown()))return;
     }
 }
+#ifdef SLOT_EVERDRIVE_MINI
+#include "../everdrive-mini/settings.h"
+static void Slot_SettingsMenu(void){SlotMini_SettingsMenu();}
+#else
 #include "settings.h"
 static void Slot_SettingsMenu(void){SlotEd_SettingsMenu();}
+#endif
 static unsigned Slot_RefreshClock(void)
 {
     unsigned char time[3];char next[6];unsigned hh,mm;

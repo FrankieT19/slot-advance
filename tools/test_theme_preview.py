@@ -14,10 +14,10 @@ def main():
         blob=build_theme(image,tint);(work/'theme.bin').write_bytes(blob)
         source=work/'data.s'
         source.write_text('.section .rodata\n.align 2\n'+''.join(f'.global {name}\n{name}:\n.incbin "{path.as_posix()}"\n.align 2\n' for name,path in [('theme_blob',work/'theme.bin'),('carts_flat',RESOURCES/'carts-0.bin'),('carts_real',RESOURCES/'carts-1.bin')]))
-        for platform in ('omega','pro'):
+        for platform in ('omega','pro','mini'):
             elf=work/f'{platform}.elf';rom=work/f'{platform}.gba'
             cmd=[gcc,'-Os','-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-specs=gba.specs','-I'+str(ROOT/'common'),'-I'+str(sdk/'libgba/include')]
-            if platform=='pro':cmd+=['-DSLOT_EVERDRIVE_PRO=1']
+            if platform!='omega':cmd+=['-DSLOT_EVERDRIVE_MINI=1' if platform=='mini' else '-DSLOT_EVERDRIVE_PRO=1']
             subprocess.run([str(x) for x in cmd+[ROOT/'tests/theme_preview_gba.c',ROOT/'common/slot_blit.s',source,'-L'+str(sdk/'libgba/lib'),'-lgba','-o',elf]],check=True,capture_output=True)
             subprocess.run([str(sdk/'devkitARM/bin/arm-none-eabi-objcopy.exe'),'-O','binary',str(elf),str(rom)],check=True)
             subprocess.run([str(sdk/'tools/bin/gbafix.exe'),str(rom)],check=True,capture_output=True)
@@ -44,6 +44,6 @@ def main():
                             assert C.string_at(e.vram[0],240*160*2)==bytes(preview.output),(platform,appearance,flags,'built-in theme differs from GBA VRAM')
                             stock_cases+=1
             finally:e.close()
-    report={'status':'pass','cases':cases+stock_cases,'custom_cases':cases,'built_in_cases':stock_cases,'pixels_per_case':38400,'comparison':'Exact RGB555 framebuffer bytes: Windows DLL vs ARM7TDMI in mGBA; both backends, both styles/fonts, titles on/off, home/settings.','tints':['Black','White','Custom blue'],'built_in_themes':['Wood','Dark','Light'],'physical_display_tested':False}
+    report={'status':'pass','cases':cases+stock_cases,'custom_cases':cases,'built_in_cases':stock_cases,'pixels_per_case':38400,'comparison':'Exact RGB555 framebuffer bytes: Windows DLL vs ARM7TDMI in mGBA; all three render variants, both styles/fonts, titles on/off, home/settings.','tints':['Black','White','Custom blue'],'built_in_themes':['Wood','Dark','Light'],'physical_display_tested':False}
     (work.parent/'preview-validation.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

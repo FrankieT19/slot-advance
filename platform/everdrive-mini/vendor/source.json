@@ -1,0 +1,31 @@
+{
+  "repository": "https://github.com/sergiosmartdesign/Warp-Drive",
+  "commit": "1a0ce7ab4fd9c52b27d179b0ca93d9458c0c419a",
+  "author": "Sergio Ayala",
+  "license": "GPL-3.0-or-later",
+  "copied": {
+    "cart/cart.h": "7726804e42678c003ab6e3187ef8cc7aea26d648f1cd3f85a175bcd9e900c56b",
+    "cart/cart_hw.h": "2bc6c4e4c66cf39b591967abc426236056877261f17a4ba6c3e5b11b9d691f8b",
+    "cart/cart_io.c": "9cde20acafcebf69e1d575be47c55d841f1ab15a0277e2e629ca216838d95258",
+    "cart/cart_sd.c": "e33ea29d74b531b60bcee95c27fd75c7697400435a3dbdb275f986d9cfcecd4e",
+    "savetype.c": "eeef2eab11b491cdee7f1f94109bec5be3ea95d5367d50a0a224fdefca924b5f",
+    "savetype.h": "5a59f2c2bdb582bac0278ce38ce1caf8a41cceaea098738fd3986e9bb0c04a00",
+    "savexfer.c": "f2a6bba873ad22da1f64cc4e4a824831337804be09aa387508f16a9e7a0e2fcd",
+    "savexfer.h": "0e42ae23a15973c313e0bb79b1f5196eb402d2993239b4157e935982986e6693",
+    "savesd.c": "61935d3eefc3a45b1035a93d11d5479f02c7eccef8e9c23d259a69c0e87b02a5",
+    "savesd.h": "06cb2ffa3191dda3611743b2759b6f2947719a24d926ec02c7c041ca6c662590",
+    "krikzz_reg.c": "dffa9432038ec6bce2b215ac761f5a049b571101fe07b0bea238278072f4f769",
+    "krikzz_reg.h": "f18666b8b6b9f72d26ef7e6b0c1e3f9bdb8fa5cea3b2cb0cab3e3c9ddebd0111",
+    "rtc_ed.c": "8a34d52ab226c12718e224c046e0597081e3e095527b960bb64b336cd9accf51",
+    "rtc_util.c": "daf9635a5b3dc514c4e76f85b3d6616df1515e4b3816b5a7bc1f3388209f7dc3",
+    "rtc.h": "5686538fd4f18e4aea114fa6695a7474a7fa1ff7e1b43300557e289e2fc66e58",
+    "boottime.h": "e298754224bd74cd33e1b7b2b1dda77c66f6b36410c2502d81c01301d1a78975"
+  },
+  "adaptations": [
+    "Use DMA3 for SD transfers; timers 2/3 for SD timeouts, leaving UI audio DMA1 and timers 0/1 free.",
+    "Namespace private metadata under SYSTEM/SLOT/MINI.",
+    "Alias save scratch to the frontend framebuffer.",
+    "Verify save reads and registry transactions; block launches on unresolved or damaged save records.",
+    "Never resurrect a stale native registry backup or truncate the previous valid registry after a failed transaction."
+  ]
+}

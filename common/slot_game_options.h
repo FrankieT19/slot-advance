@@ -4,6 +4,9 @@
 #include <stdint.h>
 #include <string.h>
 #define SLOT_GAME_MAGIC 0x314f4753u
+#ifndef SLOT_GAME_PREFS_DIR
+#define SLOT_GAME_PREFS_DIR "/SYSTEM/SLOT/GAMES"
+#endif
 #define SLOT_GAME_NATIVE 255u
 #define SLOT_GAME_PENDING 0xffffffffu
 typedef struct {
@@ -47,7 +50,7 @@ static void Slot_GameDefaults(SlotGameOptions *game,const char *path)
 static void Slot_GameFile(const SlotGameOptions *game,char *out,unsigned size)
 {
     uint32_t a=Slot_GameHash(game->path,strlen(game->path)),b=5381;const unsigned char *p=(const unsigned char*)game->path;
-    static const char prefix[]="/SYSTEM/SLOT/GAMES/",hex[]="0123456789abcdef";unsigned i;
+    static const char prefix[]=SLOT_GAME_PREFS_DIR "/",hex[]="0123456789abcdef";unsigned i;
     while(*p)b=(b*33)^*p++;
     if(size<sizeof(prefix)+20){if(size)out[0]=0;return;}
     memcpy(out,prefix,sizeof(prefix)-1);out+=sizeof(prefix)-1;

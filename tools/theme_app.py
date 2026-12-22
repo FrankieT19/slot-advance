@@ -125,9 +125,9 @@ class ThemeStudio:
         if self.busy:self.status.set('Finishing the current operation. Please wait before closing.')
         else:self.root.destroy()
     def model_changed(self):
-        self.chunky.set(self.model.get()=='EverDrive GBA Pro');self.titles.set(False)
+        self.chunky.set(self.model.get().startswith('EverDrive'));self.titles.set(False)
         if self.card.get():
-            path=Path(self.card.get())/('SLOTADV/SETTINGS.TXT' if self.model.get()=='EverDrive GBA Pro' else 'SYSTEM/SLOT/SETTINGS.TXT')
+            path=Path(self.card.get())/('SLOTADV/MINI.TXT' if self.model.get()=='EverDrive GBA Mini' else 'SLOTADV/SETTINGS.TXT' if self.model.get()=='EverDrive GBA Pro' else 'SYSTEM/SLOT/SETTINGS.TXT')
             try:
                 with path.open('r',encoding='utf-8-sig') as f:lines=f.read(4096).splitlines()
                 for line in lines:
@@ -145,8 +145,8 @@ class ThemeStudio:
         self.pending=None
         try:
             self.data=build_theme(self.image,self.tint.get(),self.preserve.get())
-            pro=self.model.get()=='EverDrive GBA Pro'
-            frame=self.preview.render(self.data,self.skeuo.get(),'pro' if pro else 'omega',self.chunky.get(),self.titles.get(),self.screen.get()=='Settings')
+            platform=MODELS[self.model.get()];platform='omega' if platform=='omega-de' else platform
+            frame=self.preview.render(self.data,self.skeuo.get(),platform,self.chunky.get(),self.titles.get(),self.screen.get()=='Settings')
             self.preview_frame=frame;self.draw_preview()
         except Exception as e:self.data=None;self.status.set(str(e))
     def draw_preview(self):

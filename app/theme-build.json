@@ -1,8 +1,8 @@
 {
   "file": "slot-advance-theme-studio-v1.4.exe",
   "version": "v1.4",
-  "bytes": 19239868,
-  "sha256": "c14caf9e5c9b662fdb36d48a575812f60644573d938f37b8571cd66d4b9fd398",
+  "bytes": 19289335,
+  "sha256": "4b8ed89a691094162bb75185ab443d7f6139d9b2891023ed5ebbe5d32898080e",
   "firmware_bundled": false,
   "writes_only": "SYSTEM/SLOT/THEME.BIN",
   "one_file": true,

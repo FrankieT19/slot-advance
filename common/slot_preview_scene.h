@@ -11,7 +11,7 @@ static void Slot_PreviewScene(uint16_t *frame,const uint16_t *carts,unsigned sty
     slot_chunky_font=chunky;slot_show_titles=titles;
     Slot_InvalidateFast();slot_old_coverage_safe=0;
     if(settings){
-#ifdef SLOT_EVERDRIVE_PRO
+#ifdef SLOT_EVERDRIVE_UI
         const char *labels[]={"Appearance","Skeuomorphic","Animation","Wrap carousel","UI sounds","Remember shelf"};
         const char *values[]={"Custom",style?"On":"Off","On","On","On","On"};
 #else

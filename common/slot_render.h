@@ -10,7 +10,8 @@
 #include "slot_hotkeys.h"
 #include "slot_assets.h"
 #include "slot_unscii.h"
-#ifdef SLOT_EVERDRIVE_PRO
+#if defined(SLOT_EVERDRIVE_PRO) || defined(SLOT_EVERDRIVE_MINI)
+#define SLOT_EVERDRIVE_UI 1
 static unsigned slot_chunky_font=1;
 #else
 static unsigned slot_chunky_font;
@@ -44,7 +45,7 @@ static uint16_t *slot_frame;
 static unsigned slot_theme; /* 0 wood, 1 dark, 2 light, 3 custom */
 #include "slot_custom_theme.h"
 static unsigned slot_platform;
-#ifdef SLOT_EVERDRIVE_PRO
+#ifdef SLOT_EVERDRIVE_UI
 enum { SLOT_FAVOURITES=3, SLOT_SHELF_COUNT=4 };
 #endif
 static unsigned slot_skeuo=1;
@@ -367,17 +368,21 @@ static void Slot_SettingsPage(const char *title,const char *const *labels,const 
     }
     Slot_Clock();
 }
-static void Slot_GameOptionsPanel(unsigned selected,const char *features,const char *save)
+static void Slot_OptionsPopup(const char *title,unsigned selected,const char *const labels[2],const char *const values[2])
 {
-    const char *labels[]={"In-game features","Save type"};const char *values[]={features,save};
     unsigned i;Slot_Rect(10,42,220,76,Slot_PanelGround());
-    Slot_Centred("Game options",49,Slot_PanelInk());
+    Slot_Centred(title,49,Slot_PanelInk());
     for(i=0;i<2;i++){
         int y=72+i*19;uint16_t ink=Slot_PanelInk();
         if(i==selected){Slot_Rect(17,y-2,206,14,Slot_SelectionGround());ink=Slot_SelectionInk();}
         Slot_Text(labels[i],slot_chunky_font?25:22,y-1,ink);
         Slot_TextRight(values[i],slot_chunky_font?214:218,y-1,ink);
     }
+}
+static void Slot_GameOptionsPanel(unsigned selected,const char *features,const char *save)
+{
+    const char *labels[]={"In-game features","Save type"};const char *values[]={features,save};
+    Slot_OptionsPopup("Game options",selected,labels,values);
 }
 static void Slot_Settings(const char *const *labels,const char *const *values,unsigned total,unsigned selected)
 {Slot_SettingsPage("Settings",labels,values,total,selected);}

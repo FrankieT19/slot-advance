@@ -10,7 +10,7 @@ SIZE=(240,160)
 HEADER=struct.Struct('<8sHHI8HII')
 PAYLOAD_BYTES=(240*160+4*240*19)*2
 THEME_PATH=Path('SYSTEM/SLOT/THEME.BIN')
-MODELS={'EZ-FLASH Omega':'omega','EZ-FLASH Omega DE':'omega-de','EverDrive GBA Pro':'pro'}
+MODELS={'EZ-FLASH Omega':'omega','EZ-FLASH Omega DE':'omega-de','EverDrive GBA Pro':'pro','EverDrive GBA Mini':'mini'}
 BLACK='#242429'
 WHITE='#e0e0dc'
 
@@ -225,8 +225,8 @@ def validate_theme(data):
 
 def write_theme(card,data):
     validate_theme(data);card=Path(card).resolve()
-    if not card.is_dir() or not any((card/n).exists() for n in ('Games','edgba','ezkernel.bin','ezkernelnew.bin','SLOTADV','SYSTEM')):
-        raise ValueError('Select the top level of your slot. advance SD card, containing Games, SYSTEM or edgba.')
+    if not card.is_dir() or not any((card/n).exists() for n in ('Games','edgba','GBASYS','ezkernel.bin','ezkernelnew.bin','SLOTADV','SYSTEM')):
+        raise ValueError('Select the top level of your slot. advance SD card, containing Games, SYSTEM, GBASYS or edgba.')
     destination=card/THEME_PATH;destination.parent.mkdir(parents=True,exist_ok=True)
     fd,name=tempfile.mkstemp(prefix='theme-',suffix='.tmp',dir=destination.parent)
     try:
@@ -239,6 +239,7 @@ def write_theme(card,data):
 
 def detect_model(card):
     card=Path(card)
+    if (card/'GBASYS/GBAOS.gba').is_file():return 'EverDrive GBA Mini'
     if (card/'edgba').is_dir():return 'EverDrive GBA Pro'
     if (card/'ezkernelnew.bin').exists():return 'EZ-FLASH Omega DE'
     if (card/'ezkernel.bin').exists():return 'EZ-FLASH Omega'
@@ -252,7 +253,7 @@ def save_to_card(card,data):
 class Preview:
     def __init__(self):
         self.libs={};self.carts={}
-        for platform in ('omega','pro'):
+        for platform in ('omega','pro','mini'):
             lib=C.CDLL(str(RESOURCES/f'preview-{platform}.dll'))
             lib.slot_theme_preview.argtypes=[C.c_void_p,C.c_uint,C.c_void_p,C.c_uint,C.c_uint,C.c_uint,C.c_uint,C.c_void_p]
             lib.slot_theme_preview.restype=C.c_uint;self.libs[platform]=lib

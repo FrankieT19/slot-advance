@@ -1,7 +1,7 @@
 /* Read once before shelf setup. Uses existing staging RAM and reserved PSRAM. */
 #ifndef SLOT_THEME_IO_H
 #define SLOT_THEME_IO_H
-#ifdef SLOT_EVERDRIVE_PRO
+#ifdef SLOT_EVERDRIVE_UI
 #define SLOT_CUSTOM_BASE 0x08740000u
 _Static_assert(SLOT_CUSTOM_BASE>=SLOT_CACHE_BASE+SLOT_CACHE_STRIDE*SLOT_CACHE_SLOTS,"Theme overlaps artwork");
 #else

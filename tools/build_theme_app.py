@@ -13,7 +13,7 @@ def main():
     a=p.parse_args();work=ROOT/'work/theme-tool';resources=work/'resources'
     shutil.copy2(work/'label-sources.json',resources/'label-sources.json')
     # Explicit allowlist: old resource caches may still contain firmware.
-    resource_names=('stock.json','preview-omega.dll','preview-pro.dll',
+    resource_names=('stock.json','preview-omega.dll','preview-pro.dll','preview-mini.dll',
                     'carts-0.bin','carts-1.bin','label-sources.json')
     for name in resource_names:
         if not (resources/name).is_file():raise SystemExit('Missing preview resource: '+name)

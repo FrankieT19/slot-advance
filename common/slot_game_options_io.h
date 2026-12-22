@@ -51,7 +51,7 @@ static unsigned Slot_GameSave(SlotGameOptions *game)
     char file[96],backup[100];SlotGameOptions existing,disk;
     if(!Slot_GameLoad(game->path,&existing))return 0;
     Slot_GameSeal(game);if(!Slot_GameValid(game))return 0;
-    f_mkdir("/SYSTEM");f_mkdir("/SYSTEM/SLOT");f_mkdir("/SYSTEM/SLOT/GAMES");
+    f_mkdir("/SYSTEM");f_mkdir("/SYSTEM/SLOT");f_mkdir(SLOT_GAME_PREFS_DIR);
     Slot_GameFile(game,file,sizeof(file));snprintf(backup,sizeof(backup),"%s.bak",file);
     if((!Slot_GameReadBytes(file,&disk,sizeof(disk)) || !Slot_GameValid(&disk)) &&
        Slot_GameReadBytes(backup,&disk,sizeof(disk)) && Slot_GameValid(&disk)){
@@ -73,6 +73,9 @@ static unsigned Slot_GameSaveType(const SlotGameOptions *game)
     if(game->save_choice!=SLOT_GAME_NATIVE && (game->save_stamp==SLOT_GAME_PENDING || game->save_stamp==stamp))return game->save_choice;
     return type;
 }
+#elif defined(SLOT_EVERDRIVE_MINI)
+static unsigned Slot_GameSaveType(const SlotGameOptions *game)
+{return game->save_choice==SLOT_GAME_NATIVE?0:game->save_choice;}
 #else
 static unsigned Slot_GameMdePath(const char *rom,char *out,unsigned size)
 {
