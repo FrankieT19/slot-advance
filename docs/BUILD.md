@@ -48,6 +48,7 @@ python tools/test_frontend_host.py --tcc path/to/tcc
 python tools/test_text_alignment.py --tcc path/to/tcc
 python tools/test_navigation.py --tcc path/to/tcc
 python tools/test_startup_save.py --tcc path/to/tcc
+python tools/test_settings_flash.py --tcc path/to/tcc
 python tools/test_return_io.py --tcc path/to/tcc
 python tools/test_addon_menu.py --core path/to/mgba_libretro.dll
 python tools/test_boot_return.py --core path/to/mgba_libretro.dll

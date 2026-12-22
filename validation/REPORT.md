@@ -25,8 +25,8 @@ The Pro native game-options transaction now recovers a valid backup before repla
 
 | Target | Kernel bytes | Headroom below 2 MiB | Static EWRAM | IWRAM headroom to user stack |
 | --- | ---: | ---: | ---: | ---: |
-| omega | 1,743,612 | 353,540 | 249,912 | 10,296 |
-| omega-de | 1,744,564 | 352,588 | 249,912 | 9,888 |
+| omega | 1,743,628 | 353,524 | 249,912 | 10,280 |
+| omega-de | 1,744,588 | 352,564 | 249,912 | 9,864 |
 
 Both Omega addon patches remain 6,476 bytes. Pro's payload is 448,888 bytes, its bridge is 8,880 bytes and the EFU is 472,880 bytes; all build guards pass. Theme Studio is 19,239,868 bytes and embeds no firmware.
 
@@ -35,3 +35,34 @@ The current kernel hashes are recorded in [build-report.json](../build-report.js
 ## Limits
 
 These are host/emulator and packaging checks. The v1.4 themes, Omega font/title additions, per-game launch/save choices and real SD error behaviour still need physical-cartridge confirmation. The existing native save paths, emulator formats and hardware-specific loaders are retained. No physical game-save reliability or universal game compatibility is inferred from these fixtures.
+
+## Unreleased settings-flash fix (issue #2)
+
+The NOR writer previously left IRQs enabled. On both Omega kernels,
+`Slot_VBlank` resides in cartridge ROM, while `Save_info`, `Save_SET_info`
+and `Read_S71NOR_ID` execute in IWRAM. Entering the ROM IRQ handler while
+that NOR is in ID/erase/program mode can hang the kernel.
+
+The writer now saves IME, disables IRQs before the NOR-ID command, and restores
+the previous IME only after the final read-array reset. This also preserves
+callers that already have interrupts disabled. The existing settings audio
+preparation and native NOR commands remain intact.
+
+The production-source regression runs both programming branches on both
+backends with IME initially enabled and disabled. All NOR accesses remain
+protected, the source buffer stays intact and IME is restored. Removing the
+protection reproduces unprotected accesses in the test. This instrumented
+bus check does not emulate NOR timing. Both kernels rebuild within budget,
+and the 11,767-check frontend suite passes. Physical original-Omega
+confirmation remains outstanding, so issue #2 stays open.
+
+PR #4's macOS metadata filter is merged. The Windows converter has been
+rebuilt and tested twice on disposable GBA/GB/GBC fixtures containing
+AppleDouble files, a __MACOSX mirror and .DS_Store. It creates exactly nine
+BMPs for three games, preserving input images, ROMs and save sentinels.
+The contributor's complete 42-test converter suite passes.
+
+These maintenance changes are in source and local test outputs. They are
+not included in the published v1.4 downloads. The build limits above
+are updated for the current source; release ZIP hashes still describe the
+published, unchanged release.

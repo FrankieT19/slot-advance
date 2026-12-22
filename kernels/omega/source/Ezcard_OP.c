@@ -342,6 +342,10 @@ void IWRAM_CODE Bank_Switching(u8 bank)
 // --------------------------------------------------------------------
 void IWRAM_CODE Save_info(u32 info_offset, u16 * info_buffer,u32 buffersize)
 {
+    /* The kernel IRQ handler is in this NOR too. Keep interrupts masked from
+       ID/command mode until the final read-array reset, including on Omega. */
+    u16 saved_ime = REG_IME;
+    REG_IME = 0;
     u32 offset;
 	vu16* buf = (vu16*)info_buffer ;
 	register u32 loopwrite ;
@@ -402,6 +406,7 @@ void IWRAM_CODE Save_info(u32 info_offset, u16 * info_buffer,u32 buffersize)
 	}
 
 	*((vu16 *)(FlashBase_S71)) = 0xF0;
+    REG_IME = saved_ime;
 }
 // --------------------------------------------------------------------
 void IWRAM_CODE Save_NOR_info(u16 * NOR_info_buffer,u32 buffersize)
