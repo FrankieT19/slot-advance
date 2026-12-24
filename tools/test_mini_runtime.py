@@ -8,14 +8,14 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--core',type=Path,required=True);a=p.parse_args()
     work=ROOT/'work/everdrive-mini';sdk=Path('C:/devkitPro')
-    symbols={line.split()[-1]:int(line.split()[0],16) for line in (work/'frontend-symbols.txt').read_text().splitlines() if len(line.split())==3}
-    payload=bytearray((work/'frontend/menu.gba').read_bytes())
+    symbols={line.split()[-1]:int(line.split()[0],16) for line in (work/'frontend-native-symbols.txt').read_text().splitlines() if len(line.split())==3}
+    payload=bytearray((work/'frontend-native/menu.gba').read_bytes())
     def stub(name,code):
         address=symbols[name]
         offset=symbols['__iwram_lma']-0x08400000+address-0x03000000 if 0x03000000<=address<0x03008000 else address-0x08400000
         struct.pack_into('<'+'H'*len(code),payload,offset,*code)
-    for name in ('cart_begin','f_mount','f_mkdir','rtc_read'):stub(name,[0x2000,0x4770])
-    stub('f_open',[0x2004,0x4770]);stub('f_opendir',[0x2005,0x4770]);stub('SlotMini_Recover',[0x2001,0x4770])
+    for name in ('f_mount','f_mkdir','rtc_read'):stub(name,[0x2000,0x4770])
+    stub('f_open',[0x2004,0x4770]);stub('f_opendir',[0x2005,0x4770])
     rom=bytearray(0x400000)+payload;rom[:0xc0]=payload[:0xc0]
     struct.pack_into('<II',rom,0xc0,0xe51ff004,0x08400000)
     test=work/'frontend-smoke.gba';test.write_bytes(rom)

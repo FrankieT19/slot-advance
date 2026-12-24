@@ -17,7 +17,7 @@ Download the ZIP for your cartridge below. Version v1.4.1 is available for the t
 
 The newer DE B / EZODE-B is not supported. The Mini build has passed software checks but has not been tested on a physical cartridge. Back up your complete card and saves before trying it. Older EverDrive GBA X5 models have not been tested.
 
-**Mini users:** follow the separate Mini steps below instead. Rename the original menu before copying the supplied files. The following steps apply to Omega, Omega DE and Pro.
+**Mini users:** follow the separate Mini steps below instead. The following steps apply to Omega, Omega DE and Pro.
 
 1. Extract the ZIP on your computer and back up your SD card and saves.
 2. Open the extracted **`SD_CARD`** folder. Copy everything inside it to the **top level of your SD card**, rather than copying the `SD_CARD` folder itself. The top level is the first folder you see when opening the card, such as `D:\` on Windows. Add the supplied files to any existing folders. If you are updating, keep your saves and `USERNAME.TXT`, and replace the other supplied program files.
@@ -40,17 +40,17 @@ Keep your existing `edgba` folder on the card and add the supplied files to it. 
 
 For future updates, copy all the supplied `SD_CARD` contents again before installing `slot-advance-pro.efu`. The update needs both that file and `SLOTADV/FRONTEND.BIN`. The ZIP's README also explains how to restore the original EverDrive firmware.
 
-### EverDrive GBA Mini — test build
+### EverDrive GBA Mini — corrected local test
 
-Use a FAT32 card that already boots the original EverDrive Mini menu.
+The first v1.4.1 Mini test is reported broken. The corrected build on this branch uses Mini compatibility work from Amoleo-OS while retaining our frontend and features. It is being tested locally; the published Mini download above has not been replaced yet.
 
-1. Before copying the supplied files, open `GBASYS` on your card and rename the original `GBAOS.gba` to **`STOCK.GBA`**. Keep that file so Settings → EverDrive menu can open the original menu. If updating an existing slot. advance installation, keep your existing `STOCK.GBA` instead.
-2. Copy the contents of this download's `SD_CARD` folder to the top level of the card, adding files to the existing folders. Keep your saves and `USERNAME.TXT` when updating.
-3. Safely eject the card, put it back into the Mini and turn on the GBA. It should open slot. advance directly. No firmware flashing is needed.
+1. Back up your card and saves. Use a FAT32 card with the original Mini system folders installed.
+2. Copy the corrected test's `SD_CARD` contents to the top level of the card, merging folders and replacing the supplied program files. Keep your saves and `USERNAME.TXT`. Replace both `GBASYS/GBAOS.gba` and `SLOTADV/MINI.BIN`; do not rename the boot file to `STOCK.GBA`.
+3. Safely eject the card and turn on the GBA. It should open slot. advance directly. No firmware flashing is needed.
 
-The Mini includes font and title options, favourites, labels, custom themes and Theme Studio. It uses Jagoomba for GB/GBC, with **L+R** opening its emulator menu. Power off and on to return to the shelves. GBA in-game menus, save states and hold-to-return are not available on the Mini.
+Hold **B** at power-on for the original Mini menu if the frontend cannot load. It is also available through Settings. To uninstall, restore your original `GBASYS/GBAOS.gba` backup, or use the unmodified Mini OS 1.16 file supplied in `RESTORE`.
 
-To uninstall, delete slot. advance's `GBASYS/GBAOS.gba` and rename `STOCK.GBA` back to `GBAOS.gba`. The included README has the complete Mini instructions.
+Font/title options, favourites, artwork, custom themes and per-game save/RTC options are retained. Jagoomba supplies GB/GBC, with **L+R** for its menu. Power off and on to return to the shelves. Mini has no GBA in-game menu, save states or hold-to-return.
 
 ## Artwork
 

@@ -80,18 +80,23 @@ def main():
         mini=json.loads((ROOT/'work/everdrive-mini/build.json').read_text())
         emulator=json.loads((ROOT/'work/everdrive-mini/emulator/build.json').read_text())
         stages={stage['stage']:stage for stage in mini['stages']}
+        assert mini['backend']=='native-menu-1.16'
         for stage,name in [('boot','SD_CARD/GBASYS/GBAOS.gba'),('frontend','SD_CARD/SLOTADV/MINI.BIN')]:
             data=(folder/name).read_bytes()
             assert len(data)==stages[stage]['bytes'] and hashlib.sha256(data).hexdigest()==stages[stage]['sha256']
-        assert stages['boot']['bytes']<=0x20000 and stages['frontend']['bytes']<=0x200000
-        image=(folder/'SD_CARD/GBASYS/emu/SLOTGB.GBA').read_bytes()
-        assert len(image)==emulator['bytes'] and hashlib.sha256(image).hexdigest()==emulator['sha256']
+        assert stages['boot']['bytes']==0x20000 and stages['frontend']['bytes']<=0x100000
+        assert stages['frontend']['bytes']%512==0
+        for name in ('gb.gba','gbc.gba'):
+            image=(folder/'SD_CARD/GBASYS/emu'/name).read_bytes()
+            assert len(image)==emulator['bytes'] and hashlib.sha256(image).hexdigest()==emulator['sha256']
+        assert hashlib.sha256((folder/'RESTORE/GBASYS/GBAOS.gba').read_bytes()).hexdigest()==mini['stock_sha256']
         assert (folder/'README.txt').read_text(encoding='utf-8')==cartridge_guide('everdrive-mini',VERSION)
         assert (folder/'Label Converter.exe').read_bytes()==converter
         assert (folder/studio_name).read_bytes()==studio
         assert (folder/'SD_CARD/USERNAME.TXT').read_bytes()==b''
         names=['README.txt','Label Converter.exe',studio_name,'SD_CARD/GBASYS/GBAOS.gba',
-               'SD_CARD/SLOTADV/MINI.BIN','SD_CARD/GBASYS/emu/SLOTGB.GBA','SD_CARD/USERNAME.TXT']
+               'SD_CARD/SLOTADV/MINI.BIN','SD_CARD/GBASYS/emu/gb.gba','SD_CARD/GBASYS/emu/gbc.gba',
+               'RESTORE/GBASYS/GBAOS.gba','SD_CARD/USERNAME.TXT']
         files={name:(folder/name).read_bytes() for name in names}
         archive=DIST/('slot-advance-'+VERSION+'-everdrive-mini-TEST.zip')
         write_package(archive,files,['Games/GBA','Games/GB','Games/GBC','SYSTEM/SLOT/MINI'])

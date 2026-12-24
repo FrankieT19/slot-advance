@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/ValadAmoleo/Amoleo-OS",
+  "commit": "b7da734217d193bf255be27dc14034289856478d",
+  "license": "GPL-3.0-or-later; sdk MIT by krikzz",
+  "changes": [
+    "Adopt Mini boot/card compatibility details from the X5 implementation while retaining slot. advance's UI, paths, preferences and shared renderer.",
+    "Validate exact frontend byte length and marker; pad to full sectors; check read, close and stream-stop errors.",
+    "Move snapshot routine into the validated frontend; restore native memory and display state on return.",
+    "Preserve per-game save/RTC choices through native selected-game fields and the original registry writer.",
+    "Keep loading black without changing native palette/display mode; unblank original-menu and error fallback.",
+    "Use the official Mini SDK warm-card attach and close SD reads even on failure.",
+    "Normalize trailing whitespace in imported SDK files."
+  ],
+  "original_files_sha256": {
+    "diskio.c": "e72016a7e0400b4f4195581c742c45000bcf045157d48eb366114083d840f9c4",
+    "handover.h": "a7836e41e43e652e4cda95c695d8a473908ffdb5873418cda4b8ed63cc8ef036",
+    "main.c": "768193adbe9262d143ff90df20e0cab0f279f939831968d9ca4f933176bd03f0",
+    "return.s": "6e8a729819f40cc51efeff6a8960075557fb59af1a33fd42103c0fc9cceaf10e",
+    "sdk/disk.c": "0c486a4fcd5652f15a0f9292175440356efad551e00141a290c01da8d402c851",
+    "sdk/disk.h": "badf1bbad0ae62982f95c317d802962bf74006869905a09adb7554caf4c3ee91",
+    "sdk/everdrive.c": "d6e0676dac50d1b613eea46d4b8d2818a2660c05da9ce05f49939efe2e9fe888",
+    "sdk/everdrive.h": "be7bb279fe59112a61b494e5373ba7aa8ab48fe5339bf44facac9647cbff080b",
+    "sdk/LICENSE": "146da409f1263a247ca1980222b6f0b85295c8d8f6bce9cce064ac8f18d0ef81",
+    "sdk/sys.h": "a1b2ba44651498b780b61487c3f7587d7e20e12f7e9cd2f07d92e4d1412c9c28",
+    "stub/handover.s": "359378a037b585055374c9cf8488201ae922cc43ba3a088d182e7e6afdb8c7bc",
+    "stub/stub.c": "121f14303f2c5c4c8c70ea7e7800ed4b6dc153e19bd5d224e905f2ca166654f3",
+    "stub/stub.ld": "f517e2e58d344083ca2e02ee59aed916be1a3a38665cf44a379bfc0f47a528da"
+  }
+}

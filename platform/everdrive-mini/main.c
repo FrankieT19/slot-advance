@@ -6,7 +6,7 @@
 #include <string.h>
 #include <strings.h>
 #include "fatfs/ff.h"
-#include "vendor/cart/cart.h"
+#include "sdk/everdrive.h"
 #include "vendor/rtc.h"
 #include "loader.h"
 #define SLOT_EVERDRIVE_MINI 1
@@ -70,7 +70,7 @@ static void Sort_file(unsigned count)
 #define UNBCD(x) (((x)&15)+(((x)>>4)*10))
 static unsigned bcd(unsigned n){return (n/10)*16+n%10;}
 static void rtc_enable(void){}
-static void rtc_disenable(void){}
+static void rtc_disenable(void){ed_rtc_off();}
 static void rtc_get(unsigned char datetime[7])
 {
     rtc_t t;if(!rtc_read(&t)){memset(datetime,0xff,7);return;}
@@ -89,18 +89,26 @@ static void Launcher_BeginLaunchScreen(void){}
 static void Launcher_EndLaunchIndicator(void){}
 static void Slot_SetAddonOptions(unsigned t,unsigned h,unsigned m){(void)t;(void)h;(void)m;}
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent);
-static unsigned SlotEd_EmulatorReady(unsigned platform)
-{(void)platform;FILINFO info;return f_stat(SLOT_MINI_EMULATOR,&info)==FR_OK && info.fsize>=192;}
+/* Native Mini OS resolves the emulator from GBASYS/emu. */
+static unsigned SlotEd_EmulatorReady(unsigned platform){(void)platform;return 1;}
 #include "../everdrive-pro/frontend.h"
 static void SlotMini_Error(const char *message)
 {REG_BLDCNT=0;REG_BLDY=0;UIAudio_Init();Slot_Message(message,"Check the SD card");wait_btn();}
+unsigned char diskCloseRW(void);
+extern unsigned slot_sd_error;
+static void SlotMini_Leave(unsigned action)
+{
+    Slot_CancelArt();
+    if(f_mount(0,"",0)!=FR_OK || diskCloseRW()){
+        SlotMini_Error("SD card did not finish");UIAudio_Stop();SlotMini_Return(SLOT_MINI_BROWSER);
+    }
+    Slot_FadeBlack();UIAudio_Stop();SlotMini_Return(action);
+}
 static void SlotEd_NativeMenu(void)
 {
     Slot_CancelArt();Slot_ClearNav();
     if(!Slot_SaveConfig()){SlotMini_Error("Settings write failed");return;}
-    Slot_FadeBlack();UIAudio_Stop();
-    const char *error=SlotMini_Load("/GBASYS/STOCK.GBA",0,0,0,1);
-    SlotMini_Error(error);
+    SlotMini_Leave(SLOT_MINI_BROWSER);
 }
 static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
 {
@@ -109,21 +117,24 @@ static unsigned SD_list_MENU(unsigned index,unsigned select,unsigned recent)
         snprintf(path,sizeof(path),"%s/%s",currentpath,Slot_GameFilename(index));
     if(n<1 || n>255){SlotMini_Error("Game path is too long");return 0;}
     if(!Slot_GameLoad(path,&game)){SlotMini_Error("Game options unavailable");return 0;}
-    Slot_FadeBlack();UIAudio_Stop();
-    const char *error=SlotMini_Load(path,Slot_GamePlatform(index),Slot_GameSaveType(&game),game.features,0);
-    SlotMini_Error(error);REG_BLDCNT=0;REG_BLDY=0;return 0;
+    /* Cartridge RAM accepts halfword writes, never C library byte stores. */
+    const unsigned char *from=(const unsigned char*)path;
+    volatile uint16_t *to=(volatile uint16_t*)SLOT_MINI_MAILBOX;
+    memset(path+n,0,sizeof(path)-n);
+    for(unsigned i=0;i<sizeof(path);i+=2)*to++=from[i]|((uint16_t)from[i+1]<<8);
+    *(volatile uint16_t*)(SLOT_MINI_MAILBOX+256)=(Slot_GamePlatform(index)?0:Slot_GameSaveType(&game)|(game.features<<8));
+    SlotMini_Leave(SLOT_MINI_LAUNCH);return 0;
 }
-int storage_write_batch(int on){sd_write_batch(on);return on?0:sd_stop_safe();}
 int main(void)
 {
     REG_IME=0;REG_DISPCNT=MODE_3|BG2_ENABLE;REG_BLDCNT=0xff;REG_BLDY=16;
-    REG_TM2CNT_H=0;REG_TM3CNT_H=0;REG_TM2CNT_L=0;REG_TM3CNT_L=0;REG_TM2CNT_H=0x83;REG_TM3CNT_H=0x84;
-    cart_begin();irqInit();irqSet(IRQ_VBLANK,Slot_VBlank);irqEnable(IRQ_VBLANK);UIAudio_Init();
+    irqInit();irqSet(IRQ_VBLANK,Slot_VBlank);irqEnable(IRQ_VBLANK);UIAudio_Init();
     slot_frame=(uint16_t*)pReadCache;
-    if(f_mount(&filesystem,"",1)!=FR_OK){SlotMini_Error("SD card could not be read");for(;;)VBlankIntrWait();}
-    /* Leave the splash visible during save recovery and initial cache fill. */
-    Slot_BootSplash();
+    if(f_mount(&filesystem,"",1)!=FR_OK){
+        SlotMini_Error("SD card could not be read");UIAudio_Stop();SlotMini_Return(SLOT_MINI_BROWSER);
+    }
+    /* The native menu has already completed any pending save backup. */
+    Slot_BootSplash();f_mkdir("/SLOTADV");
     f_mkdir("/SYSTEM");f_mkdir("/SYSTEM/SLOT");f_mkdir("/SYSTEM/SLOT/MINI");
-    if(!SlotMini_Recover()){SlotMini_Error("Pending save needs attention");for(;;)VBlankIntrWait();}
     Slot_Run();
 }

@@ -1,62 +1,66 @@
-slot. advance @VERSION@ - EverDrive GBA Mini TEST
+slot. advance @VERSION@ - corrected EverDrive GBA Mini TEST
 
-This is an experimental test build. It has not been tested on a physical GBA Mini.
-Back up your complete SD card, including GBASYS and your saves, before testing.
+This fixes the Mini integration in the first test build, using compatibility
+work from Amoleo-OS. It keeps slot. advance's existing frontend and features.
+It has passed software tests but still needs a physical Mini test.
 
 INSTALLATION
 
-1. Open the SD card on your computer. Inside GBASYS, rename the original
-   GBAOS.gba file to STOCK.GBA. Keep it there so Settings > EverDrive menu
-   can open the original menu. Do not rename slot. advance's boot file.
-   If updating slot. advance, keep your existing STOCK.GBA and skip this rename.
-2. Copy everything inside SD_CARD to the top level of your SD card.
-   Merge the folders when asked. Keep the other files already in GBASYS.
-   If updating, keep your existing saves and USERNAME.TXT.
-3. Put your games in Games/GBA, Games/GB and Games/GBC.
+1. Back up your SD card and saves. Use a FAT32 card with the Mini's original
+   GBASYS system folders already installed. Keep those folders and files.
+2. Copy everything inside SD_CARD to the top level of your card. Merge the
+   folders and replace the supplied program files. Keep your existing saves
+   and USERNAME.TXT. Do not rename GBAOS.gba to STOCK.GBA for this build.
+3. Put GBA games in Games/GBA, GB games in Games/GB and GBC games in Games/GBC.
 4. Safely eject the card and turn on the GBA. It should open slot. advance.
 
-To uninstall, delete GBASYS/GBAOS.gba and rename STOCK.GBA back to GBAOS.gba.
-This installation does not flash cartridge firmware.
-Use a FAT32 SD card, as you would for the original Mini menu.
+If you installed the earlier Mini test, replace all supplied SD_CARD files,
+including GBASYS/GBAOS.gba and SLOTADV/MINI.BIN. Your old STOCK.GBA backup can
+stay in place, but this corrected build does not need it.
+
+This uses the original Mini OS 1.16 for cartridge startup, launching and save
+handling. It does not flash firmware. Hold B while powering on for the original
+menu if the frontend cannot load. You can also open it through Settings.
+
+To uninstall, restore your original GBASYS/GBAOS.gba backup. If needed, the
+RESTORE folder contains an unmodified Mini OS 1.16: copy its GBASYS folder
+to the top level of your card and replace GBAOS.gba.
 
 ARTWORK AND THEMES
 
 Open https://studio.slot-cfw.fyi/ and select the top level of your SD card.
-Let Cart Studio scan your games, choose your labels and cartridge colours,
-then click Write to card. Leave the card connected when it finishes.
-Open Label Converter.exe, click Select SD card, select the same card and
-click Convert labels and shells. Wait for Done before safely ejecting it.
-Existing slot. advance artwork in SYSTEM/SLOT works without conversion.
+Choose your game labels and cartridge colours, then click Write to card.
+Leave the card connected. Open Label Converter.exe, select the same card
+and click Convert labels and shells. Wait for Done before safely ejecting it.
+Existing artwork in SYSTEM/SLOT works without conversion.
 
 Open THEME_STUDIO/Theme Studio.exe to create a background and slot colour.
-Choose EverDrive GBA Mini, save it to the SD card, then select
-Settings > Appearance > Custom on the GBA. Existing themes also work.
+Choose EverDrive GBA Mini, save it to your card, then choose
+Settings > Appearance > Custom on the GBA. Existing custom themes still work.
 
 CONTROLS
 
-Left and Right choose a game. L and R switch shelves. A launches a game.
-Start opens Settings. Select adds or removes a favourite. B opens the
-selected GBA game's save type and RTC options. B also returns from menus.
-You can change the font, title text, clock, sounds and cartridge style in Settings.
-Write your name in USERNAME.TXT if you want it displayed beside the clock.
+Left and Right choose a game. L and R change shelves. A launches a game.
+Start opens Settings. Select adds or removes a favourite. B opens a GBA
+game's save type and RTC options. B returns from menus.
+The font, titles, clock, sounds, animations and cartridge style are in Settings.
+Write your name in USERNAME.TXT if you want it beside the clock.
 
-GB and GBC games use Jagoomba Color. Press L+R for its menu. Turn the GBA
-off and on to return to the shelves. GBA games do not have the Pro's
-in-game menu, save states or hold-to-return shortcut on this cartridge.
+GB/GBC use Jagoomba Color with borders disabled. L+R opens its menu.
+Power off and on to return to the shelves. Mini has no GBA in-game menu,
+save states or hold-to-return shortcut.
 
 SAVES
 
-The Mini backs up the previous game's cartridge save when the menu starts.
-GBA saves use GBASYS/save (.srm, .eep or .fla); GB/GBC saves use
-GBASYS/emusave (.srm). These are the Mini's native locations, not the
-EverDrive Pro or EZ-FLASH save folders. Transfer saves manually and keep
-backups. Emulator saves may need conversion between emulator formats.
+The original Mini OS backs up the previous game's cartridge save at startup,
+before slot. advance opens. Let it finish before removing the card.
+GBA saves stay in GBASYS/save (.srm, .eep or .fla). GB/GBC saves stay in
+GBASYS/emusave (.srm). Save transfers between cartridge types are manual;
+emulator containers may need conversion. Keep your backups while testing.
 
-If a save cannot be recovered, the menu blocks another game from launching.
-Do not delete pending-save records to bypass an error; keep your backup and
-report the error before continuing.
-
-slot. advance uses slot.'s design and DS Style's framework. The Mini's
-cartridge and save routines are adapted from Warp Drive by Sergio Ayala.
-Jagoomba Color is by EvilJagaGenius, based on Goomba Color by Dwedit
-and Goomba by FluBBa.
+slot. design by Brandon Kowalski and contributors; cartridge artwork by Markus.
+slot. advance and DS Style by frankiet19. Mini compatibility work adapted from
+ValadAmoleo's Amoleo-OS, with Krikzz's Mini SDK and original menu.
+RTC routines adapted from Warp Drive by Sergio Ayala.
+Jagoomba Color by EvilJagaGenius, based on Goomba Color by Dwedit and Goomba
+by FluBBa. Source and notices: https://github.com/FrankieT19/slot-advance

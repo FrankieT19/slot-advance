@@ -4,7 +4,7 @@
  * (src/siirtc.c), la referencia más usada: los comandos se envían MSB
  * primero y los datos LSB primero; la fecha va en BCD. */
 #include "rtc.h"
-#include "cart/cart.h"
+void ed_rtc_on(void);
 
 #define GP_DATA (*(volatile unsigned short *)0x080000C4)
 #define GP_DIR  (*(volatile unsigned short *)0x080000C6)
@@ -40,7 +40,7 @@ static unsigned char rd_byte(void)
 
 static void begin(void)
 {
-    cart_set_rtc(1);                  /* el cartucho expone los puertos GPIO */
+    ed_rtc_on();                  /* el cartucho expone los puertos GPIO */
     GP_READ = 1;
     GP_DATA = SCK;
     GP_DATA = SCK | CS;
