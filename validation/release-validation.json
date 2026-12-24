@@ -37,14 +37,18 @@
     {
       "model": "everdrive-mini",
       "file": "slot-advance-v1.4.1-everdrive-mini-TEST.zip",
-      "sha256": "6b80f1aa8055964a609c584e14811ae412c4ce0cd7abc3622d5e607f7b9bde5b",
+      "sha256": "b1cee72e62418251d2d7b09c7421c5f1d7539685896333284a513dadf1a946b9",
       "converter_included": true,
       "theme_studio_included": true,
       "empty_username_included": true,
-      "files": 7,
+      "files": 9,
       "zip_integrity": "pass",
       "test_build": true,
-      "hardware_tested": false
+      "hardware_tested": false,
+      "backend": "native-menu-1.16",
+      "native_bridge_cases": 30,
+      "sd_adapter_checks": 25,
+      "corrected_test": true
     }
   ]
 }

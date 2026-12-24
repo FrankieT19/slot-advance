@@ -65,5 +65,5 @@ error closure. `tools/test_mini_runtime.py` runs the compiled frontend and
 bundled GB/GBC emulator in mGBA with frontend SD/RTC stubbed.
 
 A physical Mini is still needed to confirm cold boot, real SD timing, saves
-across power cycles, 32 MiB games, RTC and the original-menu link. Keep this
-as a local test until the maintainer requests publication.
+across power cycles, 32 MiB games, RTC and the original-menu link. The corrected
+v1.4.1 Mini download is published as TEST for community hardware testing.

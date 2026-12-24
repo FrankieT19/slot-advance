@@ -40,12 +40,12 @@ Keep your existing `edgba` folder on the card and add the supplied files to it. 
 
 For future updates, copy all the supplied `SD_CARD` contents again before installing `slot-advance-pro.efu`. The update needs both that file and `SLOTADV/FRONTEND.BIN`. The ZIP's README also explains how to restore the original EverDrive firmware.
 
-### EverDrive GBA Mini — corrected local test
+### EverDrive GBA Mini — corrected TEST build
 
-The first v1.4.1 Mini test is reported broken. The corrected build on this branch uses Mini compatibility work from Amoleo-OS while retaining our frontend and features. It is being tested locally; the published Mini download above has not been replaced yet.
+The Mini TEST download has been refreshed with compatibility fixes based on Amoleo-OS, retaining slot. advance's frontend and features. It replaces the first Mini test. Software checks pass; community testing on physical Minis is still needed.
 
 1. Back up your card and saves. Use a FAT32 card with the original Mini system folders installed.
-2. Copy the corrected test's `SD_CARD` contents to the top level of the card, merging folders and replacing the supplied program files. Keep your saves and `USERNAME.TXT`. Replace both `GBASYS/GBAOS.gba` and `SLOTADV/MINI.BIN`; do not rename the boot file to `STOCK.GBA`.
+2. Copy the Mini TEST ZIP's `SD_CARD` contents to the top level of the card, merging folders and replacing the supplied program files. Keep your saves and `USERNAME.TXT`. Replace both `GBASYS/GBAOS.gba` and `SLOTADV/MINI.BIN`; do not rename the boot file to `STOCK.GBA`.
 3. Safely eject the card and turn on the GBA. It should open slot. advance directly. No firmware flashing is needed.
 
 Hold **B** at power-on for the original Mini menu if the frontend cannot load. It is also available through Settings. To uninstall, restore your original `GBASYS/GBAOS.gba` backup, or use the unmodified Mini OS 1.16 file supplied in `RESTORE`.
